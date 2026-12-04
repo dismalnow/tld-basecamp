@@ -1,10 +1,10 @@
-# Runs the Python tests on every pull request and on every push to master.
+# Runs the Python tests on every push to master and to a check/ branch, and on every pull request.
 # The tests build their own small saves, so no game files are needed here.
 name: tests
 
 on:
   push:
-    branches: [master]
+    branches: [master, "check/**"]
   pull_request:
 
 permissions:

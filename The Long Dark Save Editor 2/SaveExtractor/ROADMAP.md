@@ -4,7 +4,7 @@ What gets built, in what order, and where each piece stands. The owner decides t
 `README.md` in this folder says what the tools do today. This file says what comes next.
 
 Coding agents: do not start an item on your own. Ask the owner which one to take. When a
-change finishes or advances an item, update this file in the same pull request.
+change finishes or advances an item, update this file in the same commit.
 
 ## Build order
 

@@ -23,7 +23,7 @@ before you change that tool, and update it in the same change.
 The owner decides what is built and in what order. The plan, and the state of each piece, is
 in `The Long Dark Save Editor 2/SaveExtractor/ROADMAP.md`. Do not start an item from it on
 your own: ask the owner which one to take. When a change finishes or advances an item,
-update that file in the same pull request.
+update that file in the same commit.
 
 ## Commands
 
@@ -49,8 +49,9 @@ python -m pycodestyle --max-line-length=112 FILE
 python -m pyflakes FILE
 ```
 
-GitHub runs the suite on every pull request and every push to `master`, on Windows and
-Linux with Python 3.9 through 3.14. The workflow is `.github/workflows/tests.yml`.
+GitHub runs the suite on every push to `master` and to a branch whose name begins with
+`check/`, and on every pull request, on Windows and Linux with Python 3.9 through 3.14. The
+workflow is `.github/workflows/tests.yml`.
 
 ## Rules for saves
 
@@ -106,27 +107,35 @@ layer and encodes it back to the same bytes. Use it. Do not write new decoding c
 
 ## How a change is proven
 
-Decide how the change will be proven before you write it. Put the evidence in the pull request:
+Decide how the change will be proven before you write it. Put the evidence in the commit
+message:
 
 - New tests that fail without the change.
-- The whole suite passing, on GitHub and on your machine.
+- The whole suite passing on your machine. GitHub runs it again before the commit reaches
+  `master`.
 - When real saves are at hand: the suite with `TLD_SAVE_DIR` set. For a change to a reader,
   also a before and after comparison of everything it produces.
 - What is still unproven, said plainly.
 
 ## Workflow
 
-- Work on a branch and open a pull request against `master` of this repository.
+- A change is one commit on top of `master`. An agent opens no pull request: a pull request
+  can carry the name of the tool that opened it, and nothing in this repository names a tool.
+- The commit goes first to a branch named `check/` and a short name. GitHub runs the suite on
+  that branch. When every run has passed, the same commit goes to `master` by a fast-forward
+  push, and the `check/` branch is deleted. An agent pushes to `master` only when the owner
+  has said that it may.
+- A commit that fails on GitHub does not go to `master`. A corrected commit takes its place,
+  on a `check/` branch of another name.
+- No force pushes, and no rewritten history on `master`.
+- A commit message has a title and four parts: What, Why, Evidence, Limits.
 - Never open a pull request, an issue or a comment on the repository this one was forked
   from, or on anyone else's.
-- Pull request text has four parts: What, Why, Evidence, Limits.
-- Squash merge once the tests pass, and only when the owner has said that the agent may
-  merge. No force pushes, and no rewritten history on `master`.
 - Git operations belong to one agent: the one the owner has given access to GitHub. It
-  commits, pushes, opens and merges pull requests, and is the only agent that asks the owner
-  to run a git command. Any other agent may recommend a git operation in its report. It does
-  not run one that changes the repository, and it does not ask the owner to run one. It
-  keeps its own files in a work folder that git does not track, which the owner names.
+  commits and pushes, and is the only agent that asks the owner to run a git command. Any
+  other agent may recommend a git operation in its report. It does not run one that changes
+  the repository, and it does not ask the owner to run one. It keeps its own files in a work
+  folder that git does not track, which the owner names.
 - Every commit carries the owner's git identity and no other. Commit messages, pull request
   text and files name no tool and no agent, and hold no co-author lines and no links to a
   tool's sessions.
