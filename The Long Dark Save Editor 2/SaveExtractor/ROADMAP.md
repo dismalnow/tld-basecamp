@@ -18,6 +18,8 @@ change finishes or advances an item, update this file in the same commit.
 | T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started |
 | U | Front end: a standalone desktop client that follows the design of the C# editor | Not started |
 | Feats | Feats and profile edits | Not started. They are in, near the end of the order |
+| Settings | The settings of the survival game: list and change key bindings and options | Not started. In the settings files checked, the codec already rebuilds the file byte for byte. The place in the order is not decided |
+| Story | The story game: the features of the blocks above, ported to its saves, its profile and its settings | Not started. It comes after the survival blocks, as a port. Open before it starts: the codec does not rebuild the story game's profile and settings files yet, and no story save has been checked |
 
 ## Block R in detail
 
