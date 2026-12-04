@@ -179,8 +179,12 @@ _SCABBARD_RIFLES: FrozenSet[str] = frozenset({
     "GEAR_Rifle", "GEAR_Rifle_Barbs", "GEAR_Rifle_Curators", "GEAR_Rifle_Vaughns",
 })
 
-# Kinds of edit that no one has loaded in the game yet. Their output says so.
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"add-item"})
+# Kinds of edit that no one has loaded in the game yet. Their output says so. add-item stood
+# here until the game, v2.60, showed seven items that it had added, let one be dropped and picked
+# up, one be worn and one be eaten, and wrote the others into its own next save as they were
+# added. So this set is empty. A kind of edit that the tool learns later goes in here until the
+# owner has seen it in the game.
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset()
 # Afflictions that cure has not yet ended in a save that was then loaded in the game. Its
 # output says so when it ends one of them. The five kinds that cure knows were all loaded in
 # the game, so this set is empty too. A kind that cure learns later goes in here until the

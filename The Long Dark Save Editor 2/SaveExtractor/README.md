@@ -351,7 +351,7 @@ on the whole inventory.
 | `repair-all` | The condition of every item below 100% | Yes, on game v2.60 |
 | `remove-item` | One item, or one whole stack, leaves the inventory | Yes, on game v2.60 |
 | `copy-item` | Another one of an item the inventory holds is added | Yes, on game v2.60 |
-| `add-item` | An item is added, from the item records or from the inventory of another save | No |
+| `add-item` | An item is added, from the item records or from the inventory of another save | Yes, on game v2.60 |
 
 ### Count
 
@@ -775,8 +775,14 @@ Things to know about `copy-item`:
 
 ### Add an item
 
-Not tested in the game yet. No save changed by `add-item` has been loaded there, so try it
-on a save you can afford to lose.
+Tested in the game, on v2.60: seven items that the inventory did not hold were added from the
+file of item records: a Hatchet, a stack of 3 Coal, an Energy Bar, Wool Mittens, a Survival Bow,
+a container of Lantern Fuel and a Heat Pack. The game showed all seven, the fuel as a second
+container next to the one the inventory held. Where it showed a condition, that was the
+condition of the record, rounded up to a whole percent. The Hatchet was dropped and picked up,
+the mittens were put on, and the Energy Bar was eaten. The save the game wrote afterward no
+longer holds the Energy Bar, holds the mittens as worn, and holds the other five as they were
+added, with the place and the clock that the game writes for every item.
 
 ```powershell
 python tld_save_edit.py catalog --find lantern
@@ -839,7 +845,6 @@ Place:    it is put where the character stands in sandbox1 and turned the way th
 Checked:  the edited inventory is the original one plus this item, and nothing else differs
 Checked:  the new item is the source record with a new instance number, this clock, and the position and the rotation of the character, and nothing else
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Untested: no save changed by add-item has been loaded in the game yet. Try it on a save you can afford to lose
 Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,605 bytes
 SHA-256:  b06e05e67fbd52d97fbb9acf4aa948481670b6d76de5299f1af094d65684b0f6
 sandbox1 itself was not changed.

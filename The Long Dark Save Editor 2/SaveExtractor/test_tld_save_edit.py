@@ -4400,8 +4400,6 @@ class CommandTests(unittest.TestCase):
                   "Checked:  the new item is the source record with a new instance number, this clock, and "
                   "the position and the rotation of the character, and nothing else\n"
                   "Checked:  2 of 3 entries are byte for byte unchanged (all except global)\n"
-                  "Untested: no save changed by add-item has been loaded in the game yet. "
-                  "Try it on a save you can afford to lose\n"
                   f"Written:  {self.out}, {len(expected):,} bytes\n"
                   f"SHA-256:  {hashlib.sha256(expected).hexdigest()}\nsandbox15 itself was not changed.\n")
         self.assertEqual(result, (0, output, ""))
@@ -4418,6 +4416,26 @@ class CommandTests(unittest.TestCase):
                 self.assert_stick_output(self.run_add(name, "--from", str(donor)), "donor, inventory entry 0")
                 self.assertEqual(donor.read_bytes(), source)
                 self.out.unlink()
+
+    def test_add_item_is_tested_in_the_game_and_a_waiting_kind_still_gets_its_line(self) -> None:
+        # A save with added items was loaded in the game, so add-item carries no warning. A kind
+        # of edit that waits for the game gets its line after the checks and before the file.
+        self.save.write_bytes(record_save([add_record("GEAR_Stone", number="-8000")]))
+        donor = self.folder / "donor"
+        donor.write_bytes(record_save([add_record(count="4")], Number("2.000")))
+        code, out, err = self.run_add("Stick", "--from", str(donor))
+        self.assertEqual((code, err), (0, ""))
+        self.assertNotIn("Untested", out)
+        self.out.unlink()
+        with mock.patch.object(edit, "NOT_TESTED_IN_GAME", frozenset({"add-item"})):
+            code, warned, err = self.run_add("Stick", "--from", str(donor))
+        self.assertEqual((code, err), (0, ""))
+        lines = warned.splitlines()
+        self.assertTrue(lines[9].startswith("Checked:"))
+        self.assertEqual(lines[10], "Untested: no save changed by add-item has been loaded in the game yet. "
+                         "Try it on a save you can afford to lose")
+        self.assertTrue(lines[11].startswith("Written:"))
+        self.assertEqual(lines[:10] + lines[11:], out.splitlines())
 
     def test_add_item_shared_name_and_spelling_hints(self) -> None:
         donor = self.folder / "donor"
@@ -4985,7 +5003,7 @@ class CommandTests(unittest.TestCase):
                                         "--count", "40", "--out", str(self.out))
         self.assertEqual(code, 0)
         self.assertNotIn("Untested", out)
-        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset({"add-item"}))
+        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset())
         self.assertEqual(edit.CURE_NOT_TESTED_IN_GAME, frozenset())
         self.assertEqual(edit.ROUNDS_NOT_TESTED_IN_GAME, frozenset())
 
