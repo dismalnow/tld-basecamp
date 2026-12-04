@@ -123,10 +123,12 @@ message:
   can carry the name of the tool that opened it, and nothing in this repository names a tool.
 - The commit goes first to a branch named `check/` and a short name. GitHub runs the suite on
   that branch. When every run has passed, the same commit goes to `master` by a fast-forward
-  push, and the `check/` branch is deleted. An agent pushes to `master` only when the owner
-  has said that it may.
+  push. An agent pushes to `master` only when the owner has said that it may.
+- After each push to `master`, the workflow `.github/workflows/sweep.yml` deletes every
+  `check/` branch whose commit `master` holds. An agent deletes no branch.
 - A commit that fails on GitHub does not go to `master`. A corrected commit takes its place,
-  on a `check/` branch of another name.
+  on a `check/` branch of another name. The branch of the failed commit stays until the owner
+  deletes it.
 - No force pushes, and no rewritten history on `master`.
 - A commit message has a title and four parts: What, Why, Evidence, Limits.
 - Never open a pull request, an issue or a comment on the repository this one was forked

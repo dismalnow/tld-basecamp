@@ -1,0 +1,49 @@
+# Deletes every check/ branch whose commit master already holds. It runs on every push to master.
+# A change is tested on a check/ branch before it goes to master, and this takes the branch away afterward.
+# It deletes nothing else: no other branch, and no check/ branch that holds a commit master lacks.
+name: sweep
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Delete check branches that master holds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Delete each check/ branch whose commit is on master
+        run: |
+          set -euo pipefail
+          git fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          master=$(git rev-parse refs/remotes/origin/master)
+          mapfile -t branches < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/check/)
+          for branch in "${branches[@]}"; do
+            tip=$(git rev-parse "refs/remotes/origin/$branch")
+            if ! git merge-base --is-ancestor "$tip" "$master"; then
+              echo "Kept $branch: master does not hold its commit $tip."
+              continue
+            fi
+            # The lease makes the deletion exact: it happens only while the branch still points at this commit.
+            if git push --quiet --force-with-lease="refs/heads/$branch:$tip" origin ":refs/heads/$branch"; then
+              echo "Deleted $branch: master holds its commit $tip."
+              continue
+            fi
+            now=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+            if [ "$now" = "$tip" ]; then
+              echo "::error::Could not delete $branch, which still points at $tip."
+              exit 1
+            fi
+            echo "Left $branch alone: it changed while this job ran."
+          done
+          echo "Looked at ${#branches[@]} check/ branches."
