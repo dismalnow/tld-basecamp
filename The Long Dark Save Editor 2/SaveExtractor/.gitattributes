@@ -1,0 +1,3 @@
+# The file of item records is the same bytes on every system. A checkout on Windows would otherwise
+# give it Windows line ends, and the test that compares it with what build-records writes would fail.
+tld_item_records.jsonl text eol=lf

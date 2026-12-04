@@ -1,0 +1,364 @@
+r"""Write an invented save folder to try the tools on.
+
+    python tld_example_save.py NEW_FOLDER
+
+NEW_FOLDER must not exist yet, or it must be empty. The tool writes two files into it:
+sandbox1, a survival save with a small inventory, and sandbox2, a second one that holds a few
+other items. The outputs that README.md shows for a save were made with these two files, so
+each example there can be run as it stands, without a save of your own.
+
+Nothing in the two files comes from a game that somebody played. The numbers are invented.
+The items are records from the file of item records next to this tool, which hold an item as
+it was and nothing that belongs to a save. No game wrote these files and no game has loaded
+them. They are for the tools in this folder.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import sys
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+import tld_save_codec as codec
+import tld_save_edit as edit
+from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
+from tld_save_edit import EditError
+
+BUILD = "189457"        # the game build that wrote the item records
+ITEM_VERSION = "5"      # the version number those records carry
+Place = Tuple[str, str, str]
+Turn = Tuple[str, str, str, str]
+
+
+def _numbers(literals: Sequence[str]) -> List[JsonValue]:
+    return [Number(literal) for literal in literals]
+
+
+def _water(prefab: str, number: str, stored: str, clock: str, place: Place, turn: Turn) -> Dict[str, JsonValue]:
+    """One of the two entries that hold the water a player carries. The file of item records has none."""
+    gear: Dict[str, JsonValue] = {
+        "m_HoursPlayed": Number(clock),
+        "m_Position": _numbers(place),
+        "m_Rotation": _numbers(turn),
+        "m_InstanceIDProxy": Number(number),
+        "m_CurrentHPProxy": Number("100.0"),
+        "m_NormalizedCondition": Number("1.0"),
+        "m_BeenInPlayerInventoryProxy": True,
+        "m_HasBeenOwnedByPlayer": True,
+        "m_WaterSupplySerialized": NestedJson({"m_VolumeProxy": Number(stored)}),
+        "m_GearItemSaveVersion": Number(ITEM_VERSION),
+        "m_InspectSerialized": NestedJson({}),
+    }
+    return {"m_PrefabName": prefab, "m_SerializedGear": NestedJson(gear)}
+
+
+def _player_records(condition: str, calories: str, thirst: str, fatigue: str) -> Dict[str, JsonValue]:
+    """The five records of the player's own values. The game leaves a number out when it is 0: here the cold."""
+    quiet: Dict[str, JsonValue] = {"m_NumSecondsSinceLastVoiceOver": Number("Infinity")}
+    return {
+        "m_Condition_Serialized": NestedJson({"m_CurrentHPProxy": Number(condition), **quiet}),
+        "m_Hunger_Serialized": NestedJson({"m_CurrentReserveCaloriesProxy": Number(calories), **quiet}),
+        "m_Thirst_Serialized": NestedJson({"m_CurrentThirstProxy": Number(thirst), **quiet,
+                                           "m_ThirstLevelForPreviousVoiceOver": "SlightlyThirsty"}),
+        "m_Fatigue_Serialized": NestedJson({"m_CurrentFatigueProxy": Number(fatigue), **quiet}),
+        "m_Freezing_Serialized": NestedJson(dict(quiet)),
+    }
+
+
+def _skill_records(points: Dict[str, str]) -> NestedJson:
+    """The records of the nine skills. A skill without points has no number, as in a save of the game."""
+    names = ("Firestarting", "CarcassHarvesting", "Cooking", "IceFishing", "Rifle", "Archery", "ClothingRepair",
+             "Revolver", "Gunsmithing")
+    skills: Dict[str, JsonValue] = {}
+    for name in names:
+        content: Dict[str, JsonValue] = {}
+        if name in points:
+            content["m_Points"] = Number(points[name])
+        if name == "CarcassHarvesting":
+            content["m_NumHoursToConvertToSkillPoints"] = Number("0.25")
+        skills[f"m_Skill_{name}Serialized"] = NestedJson(content)
+    return NestedJson(skills)
+
+
+def _affliction_records(sprained_ankle: bool) -> Dict[str, JsonValue]:
+    """The five records of the afflictions the tools read: one sprained ankle with its pain, or none."""
+    cases = 1 if sprained_ankle else 0
+    ankle: Dict[str, JsonValue] = {
+        "m_CausesLocIDs": ["GAMEPLAY_Fall"] * cases,
+        "m_Locations": _numbers(["3"] * cases),
+        "m_ElapsedHoursList": _numbers(["2.5"] * cases),
+        "m_DurationHoursList": _numbers(["72.5"] * cases),
+        "m_ElapsedRestList": _numbers(["0.0"] * cases),
+    }
+    wrist: Dict[str, JsonValue] = {name: [] for name in ankle}
+    return {
+        "m_HypothermiaSerialized": NestedJson({"m_ElapsedWarmTime": Number("0.0"),
+                                               "m_CauseLocID": "GAMEPLAY_ColdWeather"}),
+        "m_SprainPainSerialized": NestedJson({"m_Locations": _numbers(["5"] * cases),
+                                              "m_Causes": ["GAMEPLAY_Fall"] * cases,
+                                              "m_EndTimes": _numbers(["58.25"] * cases)}),
+        "m_SprainedAnkleSerialized": NestedJson(ankle),
+        "m_SprainedWristSerialized": NestedJson(wrist),
+        "m_BurnsSerialized": NestedJson({"m_ElapsedHours": Number("0.0"), "m_DurationHours": Number("0.0"),
+                                         "m_CauseLocID": "GAMEPLAY_Campfire"}),
+    }
+
+
+def _photo_records() -> Dict[str, JsonValue]:
+    """Two color photos from Mountain Town, and the counts the game keeps of them."""
+    film = "efec667909d6f854ba386356f9836571"       # the game's id for color film
+    photos: List[JsonValue] = [
+        {"m_PhotoID": f"photo1:{index}", "m_FilmPack": film, "m_Day": Number(day),
+         "m_RegionLocalizationKey": "SCENENAME_MountainTownRegion", "m_LocationLocalizationKey": location}
+        for index, (day, location) in enumerate((("2", "SCENENAME_MiltonHouse"),
+                                                 ("3", "GAMEPLAY_mtTownCentre")))]
+    counts = NestedJson({"m_FilmPhotoCounts": {"GearItemData_FilmBoxColour": Number("2")},
+                         "m_RegionPhotoCounts": {"MountainTownRegion": Number("2")}})
+    return {"m_PhotoManagerSerialized": photos, "m_AchievementManagerSerialized": counts}
+
+
+def _start(name: str, shown: str, game_id: str, saved_at: str, scene: str, clock: str, place: Place, turn: Turn,
+           water: Sequence[Tuple[str, str, str]], records: Dict[str, JsonValue],
+           scene_document: Dict[str, JsonValue]) -> bytes:
+    """A save with the player's own records and the water entries. The other items are added to it."""
+    eyes = (place[0], edit.float32_literal(float(place[1]) + 1.75), place[2])
+    player: Dict[str, JsonValue] = {
+        "m_SaveGamePosition": _numbers(place),
+        "m_SaveGameRotation": _numbers(turn),
+        "m_StartGearAppliedProxy": True,
+        "m_PlayerInVehicleCameraPos": _numbers(eyes),
+        "m_KnownCodes": [],
+    }
+    carried = [_water(prefab, number, stored, clock, place, turn) for prefab, number, stored in water]
+    document: Dict[str, JsonValue] = {
+        "m_GameManagerSerialized": NestedJson({"m_SceneTransitionDataSerialized": NestedJson({
+            "m_TeleportPlayerSaveGamePosition": True, "m_SceneSaveFilenameCurrent": scene})}),
+        "m_TimeOfDay_Serialized": NestedJson({"m_HoursPlayedNotPausedProxy": Number(clock)}),
+        "m_PlayerManagerSerialized": NestedJson(player),
+        "m_PlayerClimbRopeSerialized": NestedJson({"m_RopeGuid": ""}),
+        **records,
+        "m_Inventory_Serialized": NestedJson({"m_SerializedItems": carried, "m_QuickSelectInstanceIDs": []}),
+    }
+    slot: Dict[str, JsonValue] = {
+        "m_InternalName": name,
+        "m_DisplayName": shown,
+        "m_Timestamp": saved_at,
+        "m_GameMode": "SANDBOX",
+        "m_GameId": Number(game_id),
+        "m_Version": Number("100"),
+        "m_Changelist": Number(BUILD),
+        "m_Dict": {"boot": {"m_SceneName": scene}, "global": document, scene: scene_document},
+    }
+    return codec.encode_save(DecodedSave(slot))
+
+
+def _change(data: bytes, entry: int, change: Callable[[Dict[str, JsonValue]], None]) -> bytes:
+    """The save after change has altered the record of one inventory entry."""
+    save = codec.decode_save(data)
+    gear = edit._gear_of(edit._inventory_items(save)[entry])
+    if gear is None:
+        raise EditError(f"the example has no readable record at inventory entry {entry}")
+    change(gear)
+    return codec.encode_save(save)
+
+
+def _part(gear: Dict[str, JsonValue], name: str) -> Dict[str, JsonValue]:
+    held = gear.get(name)
+    if not isinstance(held, NestedJson) or not isinstance(held.value, dict):
+        raise EditError(f"the record of the example item has no part {name}")
+    return held.value
+
+
+def _wear(gear: Dict[str, JsonValue]) -> None:
+    _part(gear, "m_ClothingItemSerialized")["m_WearingProxy"] = True
+
+
+def _fire_one_round(gear: Dict[str, JsonValue]) -> None:
+    _part(gear, "m_WeaponItemSerialized")["m_SpentCasingsInClip"] = Number("1")
+
+
+def _burn(gear: Dict[str, JsonValue]) -> None:
+    """A torch that has burned 34.2 of its 90 minutes. Its condition, 62%, is what is left of them."""
+    torch = _part(gear, "m_TorchItemSerialized")
+    torch["m_StateProxy"] = "Extinguished"
+    torch["m_ElapsedBurnMinutesProxy"] = Number("34.2")
+
+
+def _scene_with_a_locker(place: Place) -> Dict[str, JsonValue]:
+    """A scene that holds one stick on the floor and a locker with a can of soda, for the reader to list."""
+    def stored(prefab: str, weight: str, where: Place) -> Dict[str, JsonValue]:
+        gear: Dict[str, JsonValue] = {"m_Position": _numbers(where), "m_NormalizedCondition": Number("1.0"),
+                                      "m_WeightKG": Number(weight)}
+        return {"m_PrefabName": prefab, "m_SearializedGear": NestedJson(gear)}
+
+    floor = (edit.float32_literal(float(place[0]) + 1.5), place[1], place[2])
+    locker = (edit.float32_literal(float(place[0]) - 2.25), place[1],
+              edit.float32_literal(float(place[2]) + 1.0))
+    container: Dict[str, JsonValue] = {
+        "m_PrefabName": "CONTAINER_Locker",
+        "m_SearializedContainer": NestedJson({"m_Position": _numbers(locker),
+                                              "m_SerializedItems": [stored("GEAR_Soda", "250000000", locker)]}),
+    }
+    return {
+        "m_GearManagerSerialized": NestedJson(
+            {"m_SerializedItems": [stored("GEAR_Stick", "150000000", floor)]}),
+        "m_ContainerManagerSerialized": NestedJson({"m_SerializedContainers": [container]}),
+    }
+
+
+def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
+    """The two example saves, by file name. The same bytes on every run."""
+    records = edit.load_item_records(records_file or edit.ITEM_RECORDS_FILE).entries
+
+    def carry(data: bytes, *prefabs: str) -> bytes:
+        for prefab in prefabs:
+            if prefab not in records:
+                raise EditError(f"the file of item records holds no {prefab}, which the example needs")
+            data = edit.add_item(data, records[prefab]).data
+        return data
+
+    # sandbox1: a character in the Quonset gas station, 52 hours into a game.
+    place: Place = ("4.713862", "0.0274658", "-2.385127")
+    turn: Turn = ("0.049484618", "0.325121969", "-0.01703892", "0.944222748")
+    first = _start(
+        "sandbox1", "Example", "1", "2026-01-10 09:30:00", "QuonsetGasStation", "52.3478546", place, turn,
+        water=(("GEAR_WaterSupplyPotable", "-73410", "2000000000"),
+               ("GEAR_WaterSupplyNotPotable", "-73412", "500000000")),
+        records={**_player_records("61.5324059", "1820.4375", "34.1870651", "58.9160156"),
+                 "m_SkillsManagerSerialized": _skill_records({"Firestarting": "14", "Cooking": "3"}),
+                 **_affliction_records(sprained_ankle=True), **_photo_records()},
+        scene_document=_scene_with_a_locker(place))
+    first = carry(first, "GEAR_WoodMatches", "GEAR_Hatchet", "GEAR_WoolSweater", "GEAR_CottonHoodie",
+                  "GEAR_BasicBoots", "GEAR_Crackers", "GEAR_BeefJerky", "GEAR_EnergyBar", "GEAR_BirchbarkTea",
+                  "GEAR_Revolver", "GEAR_Rifle", "GEAR_RifleAmmoBox", "GEAR_Camera", "GEAR_FilmBoxColour",
+                  "GEAR_LampFuel", "GEAR_JerrycanRusty", "GEAR_BottleHydrogenPeroxide", "GEAR_Stick",
+                  "GEAR_Torch", "GEAR_BedRoll", "GEAR_BottleAntibiotics", "GEAR_Prybar")
+    first = edit.set_stack_count(first, "GEAR_WoodMatches", 23).data
+    first = edit.set_stack_count(first, "GEAR_RifleAmmoBox", 8).data
+    first = edit.set_stack_count(first, "GEAR_Stick", 5).data
+    first = edit.set_stack_count(first, "GEAR_BottleAntibiotics", 6).data
+    first = edit.set_weapon_rounds(first, "GEAR_Revolver", 5).data
+    first = edit.set_weapon_rounds(first, "GEAR_Rifle", 2).data
+    first = edit.set_item_condition(first, "GEAR_Torch", 62.0).data
+    names = [item.prefab for item in edit.list_items(codec.decode_save(first))]
+    for prefab, change in (("GEAR_CottonHoodie", _wear), ("GEAR_BasicBoots", _wear),
+                           ("GEAR_Revolver", _fire_one_round), ("GEAR_Torch", _burn)):
+        first = _change(first, names.index(prefab), change)
+
+    # sandbox2: another character, outdoors at Mystery Lake, with a few other items.
+    place = ("842.3127", "31.4416", "417.6639")
+    turn = ("0.0141669046", "0.9844626", "0.09479297", "-0.147128925")
+    second = _start(
+        "sandbox2", "Example 2", "2", "2026-01-12 18:05:00", "LakeRegion", "118.062347", place, turn,
+        water=(("GEAR_WaterSupplyPotable", "-51730", "1000000000"),
+               ("GEAR_WaterSupplyNotPotable", "-51732", "0")),
+        records={**_player_records("88.25", "2210.5", "12.75", "30.5"),
+                 "m_SkillsManagerSerialized": _skill_records({"Firestarting": "40", "Rifle": "6"}),
+                 **_affliction_records(sprained_ankle=False)},
+        scene_document={"m_GearManagerSerialized": NestedJson({"m_SerializedItems": []})})
+    second = carry(second, "GEAR_KeroseneLampB", "GEAR_Hatchet", "GEAR_Bow", "GEAR_Stick", "GEAR_FlareA",
+                   "GEAR_Mittens")
+    second = edit.set_item_condition(second, "GEAR_Hatchet", 100.0).data
+    second = edit.set_stack_count(second, "GEAR_Stick", 12).data
+    names = [item.prefab for item in edit.list_items(codec.decode_save(second))]
+    second = _change(second, names.index("GEAR_Mittens"), _wear)
+
+    made = {"sandbox1": first, "sandbox2": second}
+    for name, data in made.items():
+        check = codec.verify_save(data)
+        if not check.identical:
+            raise EditError(f"the example save {name} does not pass the exact rebuild check: {check.detail}")
+    return made
+
+
+class LeftBehind(EditError):
+    """Writing the example stopped half way, and a file of it could not be taken away again."""
+
+
+def _take_away(written: Sequence[Path], made_folder: Optional[Path]) -> List[Path]:
+    """Delete the files that a stopped run wrote, and its folder when the run made it. Returns what stayed."""
+    stayed: List[Path] = []
+    for path in written:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            stayed.append(path)
+    if made_folder is not None and not stayed:
+        try:
+            made_folder.rmdir()
+        except OSError:
+            pass    # an empty folder does not stand in the way of a second run
+    return stayed
+
+
+def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
+    """Write the two example saves into a folder that is new or empty. Never overwrites anything.
+
+    When one of the two files cannot be written, what this run wrote is taken away again, so that a second
+    run is not refused for a folder that is not empty.
+    """
+    if folder.exists() and not folder.is_dir():
+        raise EditError(f"{folder} is a file. Name a folder that does not exist yet")
+    if folder.is_dir() and any(folder.iterdir()):
+        raise EditError(f"the folder {folder} is not empty. Name a folder that does not exist yet, so that the "
+                        "example saves cannot land among saves of your own")
+    made = example_saves()
+    is_new = not folder.exists()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise EditError(f"could not create the folder {folder}: {error}") from error
+    written: List[Tuple[Path, bytes]] = []
+    ours: List[Path] = []
+    try:
+        for name, data in made.items():
+            path = folder / name
+            try:
+                with open(path, "xb") as handle:
+                    ours.append(path)
+                    handle.write(data)
+                read_back = path.read_bytes()
+            except OSError as error:
+                raise EditError(f"could not write {path}: {error}") from error
+            if read_back != data:
+                raise EditError(f"{path} did not read back as written")
+            written.append((path, data))
+    except EditError as error:
+        stayed = _take_away(ours, folder if is_new else None)
+        if stayed:
+            names = ", ".join(str(path) for path in stayed)
+            raise LeftBehind(f"{error}. What was written before could not be taken away again: {names}. Delete "
+                             "it before the next run") from error
+        raise
+    return written
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Write two invented saves, sandbox1 and sandbox2, to try the tools on. The outputs that "
+                    "README.md shows for a save were made with them.")
+    parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
+                        help="the folder to write into. It must not exist yet, or it must be empty")
+    args = parser.parse_args(argv)
+    try:
+        written = write_example(args.folder)
+    except LeftBehind as error:
+        print(f"Stopped: {error}", file=sys.stderr)
+        return 1
+    except (EditError, codec.SaveFormatError) as error:
+        print(f"Refused: {error}", file=sys.stderr)
+        print("Nothing was written.", file=sys.stderr)
+        return 1
+    for path, data in written:
+        print(f"Written:  {path}, {len(data):,} bytes")
+        print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
+    print("These two saves are invented. No game wrote them, and no game has loaded them.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

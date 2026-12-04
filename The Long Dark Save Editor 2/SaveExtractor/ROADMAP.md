@@ -1,0 +1,104 @@
+# Roadmap
+
+What gets built, in what order, and where each piece stands. The owner decides the order.
+`README.md` in this folder says what the tools do today. This file says what comes next.
+
+Coding agents: do not start an item on your own. Ask the owner which one to take. When a
+change finishes or advances an item, update this file in the same pull request.
+
+## Build order
+
+| Block | What it adds | State |
+|---|---|---|
+| F | Foundations: the tests run on GitHub, the wiki helper has tests, the folder has one decompressor, and coding agents have a context file | Done |
+| R | Reader depth: more of what a save holds, read correctly | Built, with carried weight as the game shows it. Open: the weights that no reading in the game has checked yet, and the word for the condition that the game puts in front of a name |
+| I | Inventory edits: add an item, remove an item, repair everything, liters, calories, rounds, film in the camera | Built and tested in game, with one exception: `add-item`, which adds an item the inventory does not hold, is built and not tested in game yet |
+| P | Player edits: condition, calories, thirst, fatigue, cold, position, cure afflictions, skills | Built and tested in game, `cure` for all five kinds of affliction it knows. The block is closed. More kinds of affliction come later |
+| Trader | The Trader: read his state (trust, contacts, offers, special requests), a report command, and one edit (trust) | Not started. Parked until the owner knows the Trader better. The place in the order and the edit are not decided |
+| T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started |
+| U | Front end: a standalone desktop client that follows the design of the C# editor | Not started |
+| Feats | Feats and profile edits | Not started. They are in, near the end of the order |
+
+## Block R in detail
+
+| Item | State |
+|---|---|
+| Weight, liters and calories for every item | Done. The CSV also gives pounds and US gallons, and `liquids` gives US gallons. They follow the rule that was read off the game's screen: the metric amount is rounded to two decimals, converted, and cut off after two decimals |
+| Carried weight as the game shows it | Built: the listing `weights` of `tld_save_edit.py` shows what each inventory item weighs and the weight of all of it, in kilograms and pounds. The rules fit every weight that was read off the game's screen, v2.60. A stack weighs its share of one pack (12 matches, 6 pills, 1 stick). Liquid adds its liters times the weight of a liter (water 1.0, kerosene 0.8, antiseptic 1.4 kg). Food that is partly eaten weighs its share of the calories. Worn clothing shows its full weight and counts 75% in the total. The total adds the weights after each is rounded to two decimals. Film in a camera weighs nothing. Open, and marked "not checked" in the listing: powders, spray paint, quarters and carcasses, rounds in a firearm, tools with a tool belt worn, a rifle with a scabbard worn, food with more calories than a whole one, and liquid whose amount the save does not set or does not write as a whole number. Also open: wet clothing, and which way the game rounds a weight that is exactly halfway between two hundredths |
+| The game's display name where a source states it | Done for 1,014 of 1,040 prefabs. The game's own text gives 695 of the names and ranks first. The others come from the C# editor, the mod packs and the wiki. `tld_game_names.py` reads the names from a game folder and says which ones differ from the table, for use after a game update. Open: the word for the condition that the game puts in front of a name |
+| A region for every record outside the inventory | Done. In the real saves checked no such record has a blank region |
+
+## Block I in detail
+
+| Item | State |
+|---|---|
+| Liters: the liquid an inventory item holds | Built. Tested in game |
+| Calories of a food item | Built. Tested in game |
+| Rounds in a weapon | Built. Tested in game |
+| Film in the camera | Built: the camera is treated like a gun, with three numbers: shots left, shots taken, and where the images are. The save keeps them in the camera's own list of rounds, in two photo counters, and in a photo list. `set-rounds` takes the camera, with 0 to 6 shots as the game's own data says. The listing `photos` shows the photos, the two counters, whether the image file is next to the save, the shots left and the kind of film in each camera. Tested in game, v2.60: the game showed the 6 shots that were added to an empty camera, took a color photo with one, and later put the 5 unused shots into the box of color film. That test also showed where a save keeps the kind of film: a number in the camera's record, `m_SelectedAmmoIndex`, left out for color and 1 for black and white. And it showed that the saves of one folder share one image file. Open: `set-rounds` cannot choose the kind of the shots it adds, and that `2` means sepia comes from the game's data alone |
+| Repair everything in the inventory | Built. Tested in game. Torches and flares that have burned are left alone, and `set-condition` refuses them too |
+| Remove an item | Built. Tested in game |
+| Add an item | Built in two steps. `copy-item` adds another one of an item the inventory holds. Tested in game: the game showed both, and one could be dropped while the other stayed. `add-item` adds an item the inventory does not hold, named by its internal name or by the name the game shows. Its record comes from the file of item records, `tld_item_records.jsonl` next to the tool, or from the inventory of another save. The new item is that record with four kinds of value from the save it goes into: an instance number of its own, the clock of that save, and the position and the rotation of its character. `build-records` makes a file of item records from the inventories of saves, one record for each kind of item and without those four kinds of value, and `catalog` lists it with both names of every item. The file in the repository holds 432 kinds of item. `add-item` is not tested in game yet. Next: one test in the game |
+| Several edits put in place at once | Built: `apply` lists the inventory entries that an edited file adds or takes away, and every other value under its entry number in the live save |
+
+## Block P in detail
+
+| Item | State |
+|---|---|
+| Condition, calories, and the bars for thirst, fatigue and cold | Built: `player` lists the five, `set-player` changes them. Tested in game |
+| A value the game left out of the save | Built. Tested in game, for the cold and for the points of a skill. The game leaves a number out when it is 0. `set-player` puts it in as the first field of its record, where the game writes it, and checks that record on its own. A missing condition is left alone |
+| Skills | Built: `skills` lists the points of the nine skills, and `set-skill` changes the points of one. Tested in game: the game showed 350 points of Cooking as level 5 and 40 points of Archery as the start of level 3. The save holds points and no level, so the tool works in points |
+| Cure afflictions | Built for the five kinds that a real save has shown in use or that are stored the same way: hypothermia, sprain pain, sprained ankles, sprained wrists and burns. `afflictions` lists them, and `cure` ends every case. Tested in game for all five. Other afflictions wait for a save that holds one |
+| Position | Built: `position` prints the scene and where the character stands, and `set-position` moves the character inside that scene. Tested in game. The tool does not know the ground, so the numbers have to come from a spot that is known to be good |
+
+## Review fixes
+
+A review of the edits and of the `apply` command reported ten findings. Each one was checked
+on copies of real saves or in the code, and all ten hold. Nine fixes followed, and all nine
+are done. None of them is a new kind of edit, so none adds to what waits for a test in the
+game.
+
+| Fix | What it changes | What it leaves open |
+|---|---|---|
+| Entry table | `apply` refuses a file that does not hold the entries of the live save, by name and in the same order. Before, a file with no entries at all passed every check | |
+| Preview fields | The `apply` preview lists a field that was put in or taken out with its value. Before, it gave two lists of field names and no numbers | A list that is longer or shorter than before is still one line with the two lengths |
+| Pairing | The `apply` preview matches inventory entries by instance number and item name. Before, a copy that got the number of a removed item was shown as that item with other values | |
+| Last change | `apply` refuses a file that would undo the last `apply` or `restore`, which it finds by comparing with the newest backup. `--allow-undo` puts such a file in place all the same. Before, two files made from one save could be put in place one after the other, and the second undid the first without a word | The check looks one change back, needs the backup of that change in the backup folder, and takes a list that is longer or shorter than before as one value |
+| Unread documents | Every edit refuses a save that holds a nested document the codec could not open, and the checks for worn clothing and for a rope refuse a record they cannot read. Before, such a record counted as not worn and no rope | Text that is not JSON counts as ordinary text and stops no edit |
+| Nested numbers | `remove-item` also checks the instance number of an item inside the entry, such as the canister in a respirator. Before, the entry was removed even when the save still pointed at the item inside it | |
+| Liters | `set-liters` refuses to change an amount written with a decimal point or an exponent, which is not how the game writes it, because its unit cannot be known. A new amount with more than nine decimal places is refused however many digits it has | Real saves hold such amounts only where they carry the marks of the C# editor |
+| Copy number range | `copy-item` refuses when the instance number for the copy would fall below the lowest number a 32-bit field holds | |
+| Dead at zero | `set-player` refuses to change a condition of zero or less, as it already refused a missing one | |
+
+## What holds for every block
+
+- A new kind of edit counts as "not tested in game" until the owner has loaded an edited
+  save in the game. In-game tests happen once per block, from a checklist.
+- Each block ends with a report to the owner: what was merged, the evidence, what is still
+  unproven, and what comes next.
+
+## Nothing of a real save in the repository
+
+The tools are checked on real saves, and nothing of those saves is in this repository, so
+that it can be given to other people.
+
+| Item | State |
+|---|---|
+| The file of item records | Done: a record in the file holds nothing that belongs to the save it comes from. It holds the item as it was: its condition, the count of a stack, fuel, calories |
+| The guide, `README.md` | Done. Every output that it shows for a save comes from two invented saves, which `tld_example_save.py` writes, and `test_readme_examples.py` runs the commands of the guide and compares |
+| This file, the comments in the code and the tests | Done: no count taken from real saves, no date of a test, and invented numbers in the tests |
+| The readings from the game | They stay, by their nature: what the game showed for a weight or a volume. They are in two tables of the guide and in the weight test that rebuilds the inventory they were read from |
+
+## Stretch goals
+
+Far out. Nothing here is scheduled.
+
+- **Try to repair a damaged save.** Where the reader stands today, from a test with
+  deliberately damaged copies of real saves: it refuses most of them, reads about a quarter
+  and names the locations it could not read, reads about one in six correctly, and read one
+  with a wrong character and no warning. A save carries no checksum. A first step would be to
+  salvage every location that still reads and to say what is lost.
+
+## Not planned
+
+- The three cheat switches of the C# editor.

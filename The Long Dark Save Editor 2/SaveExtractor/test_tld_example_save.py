@@ -1,0 +1,251 @@
+r"""Tests for tld_example_save.py.
+
+Run from this folder:
+    python -m unittest test_tld_example_save -v
+
+The example saves are invented, so these tests need no game files. test_readme_examples.py
+checks what the tools print for them against README.md.
+"""
+
+from __future__ import annotations
+
+import collections
+import contextlib
+import hashlib
+import io
+import tempfile
+import unittest
+from decimal import Decimal
+from pathlib import Path
+from typing import IO, Any, Tuple
+from unittest import mock
+
+import tld_example_save as example
+import tld_save_codec as codec
+import tld_save_edit as edit
+import tld_save_reader as reader
+from tld_save_edit import EditError
+
+
+def run_main(*arguments: str) -> Tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = example.main(list(arguments))
+    return code, out.getvalue(), err.getvalue()
+
+
+class ExampleSaveTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.saves = example.example_saves()
+        cls.first = codec.decode_save(cls.saves["sandbox1"])
+        cls.second = codec.decode_save(cls.saves["sandbox2"])
+
+    def test_the_two_saves_are_the_same_bytes_on_every_run_and_rebuild_exactly(self) -> None:
+        self.assertEqual(list(self.saves), ["sandbox1", "sandbox2"])
+        self.assertEqual(example.example_saves(), self.saves)
+        for name, data in self.saves.items():
+            with self.subTest(save=name):
+                self.assertTrue(codec.verify_save(data).identical)
+                self.assertEqual(codec.decode_save(data).slot["m_InternalName"], name)
+
+    def test_every_listing_reads_the_first_save(self) -> None:
+        items = edit.list_items(self.first)
+        self.assertEqual(len(items), 24)
+        self.assertEqual([item.prefab for item in items[:4]],
+                         ["GEAR_WaterSupplyPotable", "GEAR_WaterSupplyNotPotable", "GEAR_WoodMatches",
+                          "GEAR_Hatchet"])
+        self.assertEqual({stack.prefab: stack.count for stack in edit.list_stacks(self.first)},
+                         {"GEAR_WoodMatches": 23, "GEAR_RifleAmmoBox": 8, "GEAR_FilmBoxColour": 11,
+                          "GEAR_Stick": 5, "GEAR_BottleAntibiotics": 6})
+        liquids = {liquid.prefab: liquid.liters for liquid in edit.list_liquids(self.first)}
+        self.assertEqual(liquids["GEAR_WaterSupplyPotable"], Decimal("2"))
+        self.assertEqual(len(liquids), 5)
+        foods = {food.prefab: (food.calories, food.full) for food in edit.list_foods(self.first)}
+        self.assertEqual(foods["GEAR_BeefJerky"], (175.0, 350.0))
+        self.assertEqual(len(foods), 4)
+        weapons = {weapon.prefab: (weapon.rounds, weapon.spent, weapon.holds)
+                   for weapon in edit.list_weapons(self.first)}
+        self.assertEqual(weapons,
+                         {"GEAR_Revolver": (5, 1, 6), "GEAR_Rifle": (2, 0, 10), "GEAR_Camera": (3, 0, 6)})
+        self.assertEqual(len(edit.list_photos(self.first).photos), 2)
+        self.assertEqual(len(edit.list_weights(self.first).rows), 24)
+        self.assertEqual([value.name for value in edit.read_player(self.first)],
+                         ["condition", "calories", "hydration", "rest", "warmth"])
+        self.assertEqual({skill.name: skill.points for skill in edit.list_skills(self.first) if skill.points},
+                         {"fire-starting": 14, "cooking": 3})
+        self.assertEqual({kind.name: kind.cases for kind in edit.list_afflictions(self.first) if kind.cases},
+                         {"sprain-pain": 1, "sprained-ankle": 1})
+        position = edit.read_position(self.first)
+        self.assertEqual((position.scene, position.stored, position.held),
+                         ("QuonsetGasStation", ("4.713862", "0.0274658", "-2.385127"), None))
+
+    def test_the_burned_torch_holds_what_is_left_of_its_ninety_minutes(self) -> None:
+        torch = edit._gear_of(edit._inventory_items(self.first)[20])
+        assert torch is not None
+        condition = torch["m_NormalizedCondition"].literal
+        burned = torch["m_TorchItemSerialized"].value["m_ElapsedBurnMinutesProxy"].literal
+        self.assertEqual((condition, burned), ("0.62", "34.2"))
+        self.assertEqual((Decimal(90) - Decimal(burned)) / Decimal(90), Decimal(condition))
+
+    def test_the_reader_lists_the_inventory_and_the_scene_of_the_first_save(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            written = dict((path.name, path) for path, _ in example.write_example(Path(folder, "example")))
+            records = reader.read_save(written["sandbox1"]).records
+            others = reader.read_save(written["sandbox2"]).records
+        self.assertEqual(collections.Counter(record.location_type for record in records),
+                         {"player_inventory": 24, "floor": 1, "container": 1})
+        self.assertEqual([(record.prefab, record.item, record.region, record.location, record.container_prefab)
+                          for record in records if record.location_type != "player_inventory"],
+                         [("GEAR_Stick", "Stick", "Coastal Highway", "Quonset Gas Station", ""),
+                          ("GEAR_Soda", "Summit Soda", "Coastal Highway", "Quonset Gas Station", "Locker")])
+        self.assertEqual([record.prefab for record in records + others if record.category == "Unknown"], [])
+        self.assertEqual(len(others), 8)
+
+    def test_every_edit_of_the_guide_works_on_the_first_save(self) -> None:
+        data = self.saves["sandbox1"]
+        self.assertEqual(edit.set_stack_count(data, "GEAR_WoodMatches", 40).old_count, 23)
+        self.assertEqual(edit.set_item_condition(data, "GEAR_WoolSweater", 100.0).entry, 4)
+        self.assertEqual(edit.set_item_liters(data, "GEAR_WaterSupplyPotable", Decimal("2.5")).entry, 0)
+        self.assertEqual(edit.set_item_calories(data, "GEAR_Crackers", 300.0).entry, 7)
+        self.assertEqual(edit.set_weapon_rounds(data, "GEAR_Rifle", 10).entry, 12)
+        repaired = edit.repair_inventory(data)
+        self.assertEqual((len(repaired.repaired), repaired.burned), (9, 1))
+        self.assertEqual(edit.remove_item(data, "GEAR_Crackers").entry, 7)
+        self.assertEqual(edit.copy_item(data, "GEAR_Crackers").entry, 24)
+        self.assertEqual(len(edit.set_player_values(data, {"condition": 100.0, "calories": 2500.0}).changes), 2)
+        self.assertEqual(edit.set_skill_points(data, "cooking", 150).old_points, "3")
+        self.assertEqual(len(edit.cure_afflictions(data).cured), 2)
+        self.assertEqual(len(edit.set_position(data, {"x": 3.5, "z": -1.25}).changes), 2)
+
+    def test_an_item_is_added_from_the_file_or_from_the_second_save_with_the_same_result(self) -> None:
+        records = edit.load_item_records(edit.ITEM_RECORDS_FILE).entries
+        from_file = edit.add_item(self.saves["sandbox1"], records["GEAR_KeroseneLampB"])
+        donor_entry = edit._inventory_items(self.second)[2]
+        self.assertEqual(edit._prefab_of(donor_entry), "GEAR_KeroseneLampB")
+        from_donor = edit.add_item(self.saves["sandbox1"], donor_entry)
+        self.assertEqual(from_file.data, from_donor.data)
+        self.assertEqual((from_file.entry, from_file.clock, from_file.place),
+                         (24, "52.3478546", ("4.713862", "0.0274658", "-2.385127")))
+
+    def test_records_are_built_from_the_two_saves(self) -> None:
+        built = edit.build_item_records(list(self.saves.items()))
+        self.assertEqual(built.changelist, example.BUILD)
+        self.assertEqual(built.left_out, {"the water a player carries": 4, "worn clothing": 3})
+        self.assertEqual(len(built.entries), 23)
+
+    def test_the_folder_must_be_new_or_empty_and_nothing_is_written_over(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "example")
+            written = example.write_example(target)
+            self.assertEqual([path.name for path, _ in written], ["sandbox1", "sandbox2"])
+            for path, data in written:
+                self.assertEqual(path.read_bytes(), data)
+                self.assertEqual(data, self.saves[path.name])
+            before = {path.name: path.read_bytes() for path in target.iterdir()}
+            with self.assertRaises(EditError) as caught:
+                example.write_example(target)
+            self.assertEqual(str(caught.exception),
+                             f"the folder {target} is not empty. Name a folder that does not exist yet, so "
+                             "that the example saves cannot land among saves of your own")
+            self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, before)
+            with self.assertRaises(EditError) as caught:
+                example.write_example(target / "sandbox1")
+            self.assertEqual(str(caught.exception),
+                             f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
+            empty = Path(folder, "empty")
+            empty.mkdir()
+            self.assertEqual(len(example.write_example(empty)), 2)
+
+    def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "example")
+            code, out, err = run_main(str(target))
+            lines = out.splitlines()
+            self.assertEqual((code, err, len(lines)), (0, "", 5))
+            for index, name in enumerate(("sandbox1", "sandbox2")):
+                data = self.saves[name]
+                self.assertEqual(lines[2 * index], f"Written:  {target / name}, {len(data):,} bytes")
+                self.assertEqual(lines[2 * index + 1], f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
+            self.assertEqual(lines[4], "These two saves are invented. No game wrote them, and no game has "
+                             "loaded them.")
+            code, out, err = run_main(str(target))
+            self.assertEqual((code, out), (1, ""))
+            self.assertTrue(err.startswith(f"Refused: the folder {target} is not empty."))
+            self.assertTrue(err.endswith("Nothing was written.\n"))
+
+    def test_a_run_that_stops_half_way_takes_away_what_it_wrote(self) -> None:
+        def no_second_file(path: Path, mode: str) -> IO[Any]:
+            if path.name == "sandbox2":
+                raise OSError("no space left on the disk")
+            return open(path, mode)
+
+        with tempfile.TemporaryDirectory() as folder:
+            new, empty = Path(folder, "new"), Path(folder, "empty")
+            empty.mkdir()
+            with mock.patch.object(example, "open", no_second_file, create=True):
+                for target in (new, empty):
+                    with self.subTest(folder=target.name):
+                        with self.assertRaises(EditError) as caught:
+                            example.write_example(target)
+                        self.assertEqual(str(caught.exception),
+                                         f"could not write {target / 'sandbox2'}: no space left on the disk")
+                self.assertFalse(new.exists())
+                self.assertEqual(list(empty.iterdir()), [])
+                code, out, err = run_main(str(new))
+            self.assertEqual((code, out), (1, ""))
+            self.assertEqual(err, f"Refused: could not write {new / 'sandbox2'}: no space left on the disk\n"
+                                  "Nothing was written.\n")
+            self.assertFalse(new.exists())
+            # So a second run is not refused for a folder that is not empty.
+            self.assertEqual([run_main(str(target))[0] for target in (new, empty)], [0, 0])
+
+    def test_a_file_that_does_not_read_back_is_taken_away_too(self) -> None:
+        read_bytes = Path.read_bytes
+
+        def other_bytes(path: Path) -> bytes:
+            return b"other" if path.name == "sandbox1" else read_bytes(path)
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "example")
+            with mock.patch.object(Path, "read_bytes", other_bytes), self.assertRaises(EditError) as caught:
+                example.write_example(target)
+            self.assertEqual(str(caught.exception), f"{target / 'sandbox1'} did not read back as written")
+            self.assertFalse(target.exists())
+
+    def test_a_file_that_cannot_be_taken_away_is_named(self) -> None:
+        unlink = Path.unlink
+
+        def no_second_file(path: Path, mode: str) -> IO[Any]:
+            if path.name == "sandbox2":
+                raise OSError("no space left on the disk")
+            return open(path, mode)
+
+        def held(path: Path, *arguments: Any, **options: Any) -> None:
+            if path.name == "sandbox1":
+                raise PermissionError("the file is in use")
+            unlink(path, *arguments, **options)
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "example")
+            with mock.patch.object(example, "open", no_second_file, create=True), \
+                    mock.patch.object(Path, "unlink", held):
+                code, out, err = run_main(str(target))
+            self.assertEqual((code, out), (1, ""))
+            self.assertEqual(err, f"Stopped: could not write {target / 'sandbox2'}: no space left on the disk. "
+                                  "What was written before could not be taken away again: "
+                                  f"{target / 'sandbox1'}. Delete it before the next run\n")
+            self.assertEqual([path.name for path in target.iterdir()], ["sandbox1"])
+
+    def test_a_missing_record_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            records = Path(folder, "records.jsonl")
+            records.write_text('{"format":1,"changelist":"189457","records":0}\n', encoding="utf-8")
+            with self.assertRaises(EditError) as caught:
+                example.example_saves(records)
+            self.assertEqual(str(caught.exception),
+                             "the file of item records holds no GEAR_WoodMatches, which the example needs")
+
+
+if __name__ == "__main__":
+    unittest.main()
