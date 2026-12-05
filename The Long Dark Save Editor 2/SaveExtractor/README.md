@@ -27,8 +27,9 @@ game's own files needs `UnityPy`.
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
-| `tld_save_apply.py` | Puts an edited file in place of the live save after a checked backup, and puts a backup back |
+| `tld_save_apply.py` | Applies edits to a save or survival profile after a checked backup, or restores it |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
+| `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
 | `tld_example_save.py` | Writes two invented saves and a survival profile to try the tools on |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
 | `test_readme_examples.py` | Checks this guide's output against the invented saves and profile |
@@ -1687,6 +1688,62 @@ Checked in the game (v2.60, changelist 189457), on a survival save:
 - With the game closed, `restore` backed up the game's newer save and put the earlier one
   back. The game showed 40, and the save file was byte for byte the one from before the
   test.
+
+### Put an edited survival profile in place
+
+Close the game and choose the current `profile_survival.` file with the highest numeric suffix.
+The following plan uses the invented profile and the copy written by `unlock-feats` above. A dry run
+checks both files and shows every changed value before anything is written.
+
+```powershell
+python tld_save_apply.py apply $profileFile --from "$env:TEMP\profile.edited" --dry-run
+```
+
+```text
+Profile:    profile_survival.189457, 1,045 bytes, a profile does not record when the game last saved
+Edited:     C:\Users\you\AppData\Local\Temp\profile.edited, 1,031 bytes
+Changes:    10 values differ
+              m_FeatsSerialized > m_Feat_BookSmartsSerialized > m_HoursResearch: 37 -> 250
+              m_FeatsSerialized > m_Feat_EfficientMachineSerialized > m_ElapsedHours: 410.25 -> 12000.0
+              m_FeatsSerialized > m_Feat_FireMasterSerialized > m_NumFiresStarted: 0 -> 1000
+              m_FeatsSerialized > m_Feat_FreeRunnerSerialized > m_ElapsedKilometers: 12.5 -> 50.0
+              m_FeatsSerialized > m_Feat_SnowWalkerSerialized > m_ElapsedKilometers: 243.75 -> 1000.0
+              m_FeatsSerialized > m_Feat_StraightToHeartSerialized > m_ItemConsumedCount: 19 -> 250
+              m_FeatsSerialized > m_Feat_BlizzardWalkerSerialized > m_BlizzardHoursOutside: 14.25 -> 480.0
+              m_FeatsSerialized > m_Feat_MasterHunterSerialized: "false" -> "true"
+              m_FeatsSerialized > m_Feat_SettledMindSerialized: "false" -> "true"
+              m_FeatsSerialized > m_Feat_CelestialNavigatorSerialized: "false" -> "true"
+Checked:    the game is not running
+Checked:    both files pass the exact rebuild check
+Checked:    only editable feat values differ from the live profile
+Would copy: C:\Users\you\TLD-save-backups\profile_survival.189457.backup-20310408-112342
+Dry run:    nothing was changed. profile_survival.189457 would be written from the checked file.
+```
+
+For a profile, `apply` allows changes to the known feat counters and switches, including a counter
+put first in a record that lacked it. Everything else must match the live profile, down to the stored
+fractions and field order. If the game has written other progress since the edit, the refusal identifies
+a difference. Make the edit again from the current profile. A profile has neither a save name inside it
+nor a game time stamp. The file name supplies the build for backup and restore.
+
+```powershell
+python tld_save_apply.py apply $profileFile --from "$env:TEMP\profile.edited"
+python tld_save_apply.py backups $profileFile
+$profileBackup = "$HOME\TLD-save-backups\profile_survival.189457.backup-20310408-112342"
+python tld_save_apply.py restore $profileFile --from $profileBackup
+```
+
+Use the actual name from `backups` for `$profileBackup`. Its date and time say when the backup was
+made. Both `apply` and `restore` check the backup outside the save folder before replacing the live
+profile, then read the replacement back. A missing profile can be restored. An existing file at the
+profile path must rebuild exactly and hold a profile. A save and a profile cannot replace each other.
+
+A profile backup must keep the exact build-specific name and backup suffix the tool gave it. An unrelated
+or renamed file cannot establish its build. The internal changelist can differ from the build in the name.
+As with a save, a usable newest backup lets `apply` refuse to undo the last change unless you use
+`--allow-undo`. A change to a field outside feat progress makes that backup unsuitable for this check.
+If two files differ only in editable progress, their contents alone cannot identify who changed them.
+Putting an edited profile in place and restoring it have been checked with the invented profile only.
 
 ### Several edits, then one apply
 

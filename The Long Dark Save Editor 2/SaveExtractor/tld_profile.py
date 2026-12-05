@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import re
 import sys
@@ -219,6 +220,39 @@ def unlock_feats(original: bytes) -> ProfileEdit:
     return _edit(original, None, "unlocked")
 
 
+def first_other_change(before: DecodedSave, after: DecodedSave, *,
+                       history: bool = False) -> Optional[Difference]:
+    """Find a difference outside a profile edit. Compare actual fields even if a key looks like a path.
+
+    Project the permitted values onto a copy of the original, then compare the whole result. For a previous
+    restore, a counter may also have returned to an older literal, or to being left out.
+    """
+    _check_documents(before.slot)
+    projected = copy.deepcopy(before)
+    original, proposed = profile_fields(projected), profile_fields(after)
+    for feat in PROFILE_FEATS:
+        if feat.field not in original or feat.field not in proposed:
+            continue
+        try:
+            old = stored_value(feat, original[feat.field])
+            new = stored_value(feat, proposed[feat.field])
+            if new == old:
+                continue
+            if new is None:
+                if history:
+                    doc = original[feat.field]
+                    assert isinstance(doc, NestedJson) and isinstance(doc.value, dict)
+                    del doc.value[feat.counter]
+                continue
+            if feat.counter and not history and new != requested_value(feat, new):
+                continue
+        except EditError:
+            # An unreadable or unwritable value must match the original exactly.
+            continue
+        _put(original, FeatChange(feat, old, new))
+    return next(differences(projected.slot, after.slot, each_field=True), None)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -247,7 +281,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print(line)
             return 0
         check_new_file_path(args.out)
-        if re.fullmatch(r"profile_survival\.[0-9]+", args.out.name):
+        if codec.PROFILE_NAME.fullmatch(args.out.name):
             raise EditError(f"{args.out.name} is named like a live profile. "
                             "Choose a name such as profile.edited")
         edit = set_feat(data, args.feat, args.to) if args.command == "set-feat" else unlock_feats(data)

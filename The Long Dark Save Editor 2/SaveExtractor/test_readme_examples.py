@@ -129,6 +129,14 @@ GUIDE: Tuple[Step, ...] = (
     Step("python tld_save_apply.py restore $save "
          '--from "$HOME\\TLD-save-backups\\sandbox1.backup-20260110-101500"', ALL,
          datetime(2026, 1, 10, 10, 20, 0)),
+    # Put an edited survival profile in place
+    Step('python tld_save_apply.py apply $profileFile --from "$env:TEMP\\profile.edited" --dry-run', ALL,
+         datetime(2031, 4, 8, 11, 23, 42)),
+    Step('python tld_save_apply.py apply $profileFile --from "$env:TEMP\\profile.edited"', NOTHING,
+         datetime(2031, 4, 8, 11, 23, 42)),
+    Step("python tld_save_apply.py backups $profileFile", NOTHING),
+    Step("python tld_save_apply.py restore $profileFile --from $profileBackup", NOTHING,
+         datetime(2031, 4, 8, 11, 25, 10)),
     # Several edits, then one apply
     Step("python tld_save_edit.py set-liters $save --item GEAR_WaterSupplyPotable --liters 2.5 "
          '--out "$env:TEMP\\sandbox1.step1"', NOTHING),
@@ -188,6 +196,8 @@ class GuideExamples(unittest.TestCase):
             "$save": str(temp / "tld-example" / "sandbox1"),
             "$donor": str(temp / "tld-example" / "sandbox2"),
             "$profileFile": str(temp / "tld-example" / "profile_survival.189457"),
+            "$profileBackup": str(cls.home / apply.DEFAULT_BACKUP_FOLDER /
+                                  "profile_survival.189457.backup-20310408-112342"),
         }
         patches = (
             mock.patch.dict(os.environ, {"HOME": str(cls.home), "USERPROFILE": str(cls.home)}),
@@ -293,7 +303,10 @@ class GuideExamples(unittest.TestCase):
             with self.subTest(save=name):
                 self.assertEqual(Path(self.variables["$save"]).with_name(name).read_bytes(), saves[name])
         backups = sorted(path.name for path in (self.home / apply.DEFAULT_BACKUP_FOLDER).iterdir())
-        self.assertEqual(backups, ["sandbox1.backup-20260110-101500", "sandbox1.backup-20260110-102000"])
+        self.assertEqual(Path(self.variables["$profileFile"]).read_bytes(), example.example_profile())
+        self.assertEqual(backups, ["profile_survival.189457.backup-20310408-112342",
+                                   "profile_survival.189457.backup-20310408-112510",
+                                   "sandbox1.backup-20260110-101500", "sandbox1.backup-20260110-102000"])
 
 
 if __name__ == "__main__":
