@@ -15,11 +15,11 @@ change finishes or advances an item, update this file in the same commit.
 | I | Inventory edits: add an item, remove an item, repair everything, liters, calories, rounds, film in the camera | Built and tested in game |
 | P | Player edits: condition, calories, thirst, fatigue, cold, position, cure afflictions, skills | Built and tested in game, `cure` for all five kinds of affliction it knows. The block is closed. More kinds of affliction come later |
 | Trader | The Trader: read his state (trust, contacts, offers, special requests), a report command, and one edit (trust) | Not started. Parked until the owner knows the Trader better. The place in the order and the edit are not decided |
-| T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started |
-| U | Front end: a standalone desktop client that follows the design of the C# editor | Not started |
-| Feats | Feats and profile edits | Not started. They are in, near the end of the order |
+| Feats | Feats and profile edits | Not started. Next in the order. It starts with a listing of what the profile of the survival game holds. Then the owner says which values an edit reaches |
+| T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started. It comes after Feats |
 | Settings | The settings of the survival game: list and change key bindings and options | Not started. In the settings files checked, the codec already rebuilds the file byte for byte. The place in the order is not decided |
 | Story | The story game: the features of the blocks above, ported to its saves, its profile and its settings | Not started. It comes after the survival blocks, as a port. Open before it starts: the codec does not rebuild the story game's profile and settings files yet, and no story save has been checked |
+| U | Front end: a standalone desktop client that follows the design of the C# editor | Not started. It comes last before a release, on top of the tools that exist by then |
 
 ## Block R in detail
 
