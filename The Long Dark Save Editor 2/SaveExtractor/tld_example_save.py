@@ -228,6 +228,8 @@ def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
                ("GEAR_WaterSupplyNotPotable", "-73412", "500000000")),
         records={**_player_records("61.5324059", "1820.4375", "34.1870651", "58.9160156"),
                  "m_SkillsManagerSerialized": _skill_records({"Firestarting": "14", "Cooking": "3"}),
+                 "m_FeatsEnabledSerialized": NestedJson({"m_FeatsEnabledThisSandbox": ["ColdFusion",
+                                                                                       "ExpertTrapper"]}),
                  **_affliction_records(sprained_ankle=True), **_photo_records()},
         scene_document=_scene_with_a_locker(place))
     first = carry(first, "GEAR_WoodMatches", "GEAR_Hatchet", "GEAR_WoolSweater", "GEAR_CottonHoodie",
@@ -256,6 +258,7 @@ def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
                ("GEAR_WaterSupplyNotPotable", "-51732", "0")),
         records={**_player_records("88.25", "2210.5", "12.75", "30.5"),
                  "m_SkillsManagerSerialized": _skill_records({"Firestarting": "40", "Rifle": "6"}),
+                 "m_FeatsEnabledSerialized": NestedJson({"m_FeatsEnabledThisSandbox": []}),
                  **_affliction_records(sprained_ankle=False)},
         scene_document={"m_GearManagerSerialized": NestedJson({"m_SerializedItems": []})})
     second = carry(second, "GEAR_KeroseneLampB", "GEAR_Hatchet", "GEAR_Bow", "GEAR_Stick", "GEAR_FlareA",

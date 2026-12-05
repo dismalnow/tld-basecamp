@@ -45,6 +45,8 @@ PROFILE_FEATS: Tuple[Feat, ...] = (
     Feat("CelestialNavigator", "Celestial Navigator"),
 )
 BY_FIELD: Dict[str, Feat] = {feat.field: feat for feat in PROFILE_FEATS}
+GAME_FEATS: Dict[str, str] = {feat.name: feat.shown for feat in PROFILE_FEATS}
+GAME_FEATS["NightWalker"] = "Night Walker"
 
 
 def feat_name(text: str, names: Sequence[str]) -> str:

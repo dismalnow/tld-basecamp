@@ -23,6 +23,7 @@ game's own files needs `UnityPy`.
 | `test_tld_save_codec.py` | Tests for `tld_save_codec.py` |
 | `tld_save_edit.py` | Changes a save and writes the result to a new file. One value of one inventory item: its count, its condition, the liquid it holds, the calories left in it, or the rounds loaded in it. Or the condition of every inventory item at once. Or one item taken out of the inventory, or another one of an item added to it, or an item added that the inventory does not hold, from a file of item records or from another save. Or the player's own values: condition, calories, and the bars for thirst, fatigue and cold. Or the points of one skill. Or an end to hypothermia, sprains and burns. Or the place where the character stands. Its `build-records` and `catalog` commands make and list a file of item records |
 | `test_tld_save_edit.py` | Tests for `tld_save_edit.py` |
+| `test_tld_game_feats.py` | Tests for the save editor's `feats` and `set-feats` commands |
 | `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
@@ -49,10 +50,10 @@ python tld_save_edit.py items $save
 `tld_example_save.py` writes two invented saves and a profile into a new or empty folder.
 
 ```text
-Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,497 bytes
-SHA-256:  e0bf3d216afc99897ea4c97334004ecf3a128e7155e0f62837092c301cb0ae01
-Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,436 bytes
-SHA-256:  734c09ebbfdd24c7fae946c83d6d1612933fe60497e197f18c86628158c9c05e
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
+SHA-256:  75286b5b1e45aeddb664f9cebbb7e6655cf88d9d57e9d4d0b34649ba315595c1
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,466 bytes
+SHA-256:  153a7449ebf655d5897833d2efcd6c3c97c6693acaff86733e113d0c34abf683
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1,045 bytes
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
 The two saves and the profile are invented. No game wrote them, and no game has loaded them.
@@ -123,6 +124,7 @@ Things to know about the examples:
 ```powershell
 python tld_save_reader.py $save --summary
 python tld_save_edit.py weights $save
+python tld_save_edit.py feats $save
 python tld_save_reader.py $save --csv
 python tld_save_reader.py $save --out items.csv
 python tld_save_reader.py $save --out items.csv --include-unsearched
@@ -317,8 +319,8 @@ Given a folder, it checks the save files directly inside it (`sandbox1`, `challe
 game: allow about a second per save. For the example folder the tool prints:
 
 ```text
-sandbox1        6,497 bytes    3 entries      110 documents  IDENTICAL
-sandbox2        3,436 bytes    3 entries       55 documents  IDENTICAL
+sandbox1        6,606 bytes    3 entries      111 documents  IDENTICAL
+sandbox2        3,466 bytes    3 entries       56 documents  IDENTICAL
 2 of 2 saves rebuild byte for byte.
 ```
 
@@ -372,13 +374,13 @@ python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 40 --out
 inventory holds more than one stack of an item, add `--entry` with the number from that list.
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_WoodMatches, inventory entry 2
 Change:   count 23 -> 40
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,494 bytes
-SHA-256:  9ce910c6867ff7153630ef87db7550f75afb936ba1af00684f6acbea808a1b47
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,595 bytes
+SHA-256:  8eaa68d04c991122e735adb7d9f6334221bda491f6346e6315ea74e4b38e58d1
 sandbox1 itself was not changed.
 ```
 
@@ -395,13 +397,13 @@ a stack it applies to the whole stack. When the inventory holds more than one of
 add `--entry` with the number from that list.
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_WoolSweater, inventory entry 4
 Change:   condition 79.0% -> 100.0% (stored as 0.7895368 -> 1.0)
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,466 bytes
-SHA-256:  e31a04a2a4814e0a4b0a0a32a84cf64970503a88f84617c4469dac547872e96b
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,583 bytes
+SHA-256:  67f770549d036eab5908e341eaebe751edb42ae4502d1aeb69853d27ebdd130c
 sandbox1 itself was not changed.
 ```
 
@@ -435,13 +437,13 @@ entry  item                         liters      gallons
 ```
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_WaterSupplyPotable, inventory entry 0
 Change:   liters 2 -> 2.5 (stored as 2000000000 -> 2500000000)
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,495 bytes
-SHA-256:  c6f14e898c6790f8b019e34b21bdfa0d6071adc078d594aabc19f8ceb1f481bb
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,581 bytes
+SHA-256:  55376eabdc0697b18221def53923da5e4e9a8d350510e444eea982f22785b674
 sandbox1 itself was not changed.
 ```
 
@@ -484,13 +486,13 @@ entry  item               count  calories  full
 ```
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_Crackers, inventory entry 7
 Change:   calories 600.0 -> 300.0
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,526 bytes
-SHA-256:  3c4caaadeed6cc0e7a5fce87b731d0e3264f551dcace2f676d18b594e966d56c
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,589 bytes
+SHA-256:  6a11fe6d8ef2b2da1470a9e37e1849459d17f9eb3a0fcc7ce3184ef90611e202
 sandbox1 itself was not changed.
 ```
 
@@ -536,13 +538,13 @@ entry  item           rounds  spent casings  holds
 ```
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_Rifle, inventory entry 12
 Change:   rounds 2 -> 10 (GEAR_Rifle holds 10)
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,525 bytes
-SHA-256:  417636f6b2a93383ee018c8cdc034af729dfb6d01d5a203fe4080dc5b350622c
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,603 bytes
+SHA-256:  21bb1a6276e41e7ec37665b1984f4764f6133915427607d2bc37d1588e451345
 sandbox1 itself was not changed.
 ```
 
@@ -657,13 +659,13 @@ It takes no item name. For each item it follows the rule of `set-condition`, and
 some items alone and counts them in its output.
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Change:   condition set to 100% for 9 of the 24 items in the inventory
 Left:     14 at 100% already, 0 ruined, 1 burned torches or flares, 0 with a condition this tool does not change
 Checked:  the edited save differs from the original in exactly these 9 values
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,260 bytes
-SHA-256:  0e1abd72e4c79b38fb4d91040b1b9c4722d29d9fabcfd84005032a4ac3a08ed6
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,331 bytes
+SHA-256:  8f8a5b59854a5f6ecfaa24762bd1f5e132e8b4bcfa0b7031a77541f14feaeca9
 sandbox1 itself was not changed.
 ```
 
@@ -700,14 +702,14 @@ units out of a stack, use `set-count`. When the inventory holds more than one of
 add `--entry` with the number from `items`.
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_Crackers, inventory entry 7
 Change:   removed (condition 100.0%). 23 entries are left in the inventory
 Note:     every entry number above 7 is now one lower. Run items again before the next edit
 Checked:  the edited inventory is the original one without this entry, and nothing else differs
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,417 bytes
-SHA-256:  0f21bdc02517e819ab40ad262d4fbf281c45d5fe6d2ae3513e9b63c34ba72bb0
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,497 bytes
+SHA-256:  bc47af6abddbbdbcb971c3470dd5b1a20b362dbf927fb6de175885bbe3ea744e
 sandbox1 itself was not changed.
 ```
 
@@ -751,14 +753,14 @@ calories, a weapon with its rounds. When the inventory holds more than one of an
 `--entry` with the number from `items`.
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Item:     GEAR_Crackers, inventory entry 7
 Change:   copied to a new entry at the end of the inventory, entry 24
 Number:   the copy has the instance number -73458. The original keeps -73424
 Checked:  the edited inventory is the original one plus this copy, and nothing else differs
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,634 bytes
-SHA-256:  e4c44d61ae08bab44052cca226cf64114b083264ac8deb8646a14c0c900782d4
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,747 bytes
+SHA-256:  1ff996fc52324b030bf3b2a192ec4663deb64709b5bc0d2add0fdcee2f7b5677
 sandbox1 itself was not changed.
 ```
 
@@ -843,7 +845,7 @@ Storm Lantern     GEAR_KeroseneLampB            100.0%
 ```
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Source:   tld_item_records.jsonl, item records of game build 189457
 Item:     GEAR_KeroseneLampB (Storm Lantern), condition 100.0%
 Change:   added as a new entry at the end of the inventory, entry 24
@@ -853,8 +855,8 @@ Place:    it is put where the character stands in sandbox1 and turned the way th
 Checked:  the edited inventory is the original one plus this item, and nothing else differs
 Checked:  the new item is the source record with a new instance number, this clock, and the position and the rotation of the character, and nothing else
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,605 bytes
-SHA-256:  b06e05e67fbd52d97fbb9acf4aa948481670b6d76de5299f1af094d65684b0f6
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,711 bytes
+SHA-256:  dc746fdc61ff23125a594f2c205ca46f87f7f3bb584b647aaf19efd12a52e3a6
 sandbox1 itself was not changed.
 ```
 
@@ -1137,15 +1139,15 @@ For hydration, rest and warmth the save holds the inverse of the bar: 0 is a ful
 | `--warmth` | The cold bar, in percent of a full bar. 100 is warm | 0 | 100 |
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Change:   condition 61.5% -> 100.0% (stored as m_CurrentHPProxy 61.5324059 -> 100.0)
 Change:   calories 1820.4 -> 2500.0 (stored as m_CurrentReserveCaloriesProxy 1820.4375 -> 2500.0)
 Change:   hydration 65.8% of the bar -> 100.0% of the bar (stored as m_CurrentThirstProxy 34.1870651 -> 0.0)
 Change:   rest 41.1% of the bar -> 100.0% of the bar (stored as m_CurrentFatigueProxy 58.9160156 -> 0.0)
 Checked:  the edited save differs from the original in exactly these 4 values
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,447 bytes
-SHA-256:  7638b5131eab98f2388c4c07b047e6ca9f4c1dfa84dd61da4c35124920f6e5a0
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,534 bytes
+SHA-256:  0f0c3b83304a4c8bc9c45a85692ed2879d4030a821a6482865876793f81ffe06
 sandbox1 itself was not changed.
 ```
 
@@ -1237,13 +1239,13 @@ number from 0 to 9999:
 | `gunsmithing` | Gunsmithing | `m_Skill_GunsmithingSerialized` |
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Skill:    cooking (m_Skill_CookingSerialized)
 Change:   points 3 -> 150
 Checked:  the edited save differs from the original in exactly this one value
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,532 bytes
-SHA-256:  5f3d624e4918145332d7692e86bcd461c773af0ee6690f29ea8575d25b948a3c
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,596 bytes
+SHA-256:  c3c601e20fa1ab36d83c8d88a6da0d7f357b4eb451625dde8ffd3b19195c569f
 sandbox1 itself was not changed.
 ```
 
@@ -1315,13 +1317,13 @@ A save can hold other afflictions, such as frostbite or food poisoning. This too
 `cure` takes `--out` and nothing else:
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Cured:    sprain-pain, 1 case (m_SprainPainSerialized: 3 lists emptied)
 Cured:    sprained-ankle, 1 case (m_SprainedAnkleSerialized: 5 lists emptied)
 Checked:  the edited save differs from the original in exactly these 8 values
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,379 bytes
-SHA-256:  73a95cfd2310d085864d7fd8c215500ccb6126cb3307ebb1ec5a3adf950854d5
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,540 bytes
+SHA-256:  07b69e8f549d37e80604f5ae0c6ae27c9c2282027cfc40a4841f90b2dc884de3
 sandbox1 itself was not changed.
 ```
 
@@ -1379,15 +1381,15 @@ Where the character stands in sandbox1. y is the height. The numbers count insid
 `set-position` takes one or more of `--x`, `--y` and `--z`:
 
 ```text
-Save:     sandbox1, 6,497 bytes, passes the exact rebuild check
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
 Scene:    QuonsetGasStation. It is not changed, and the numbers count inside it only
 Change:   x 4.713862 -> 3.5
 Change:   z -2.385127 -> -1.25
 Same:     y is 0.0274658 already
 Checked:  the edited save differs from the original in exactly these 2 values
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,539 bytes
-SHA-256:  223b9f63734e043a96cd15ce3a966db3158bddd5b7b3a94f597bf8cce07bc0d5
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,647 bytes
+SHA-256:  ffc13e96c8e938cc0209bff6ade876e14243cf7ceedd4f881a8d14a1dc30c39f
 sandbox1 itself was not changed.
 ```
 
@@ -1542,6 +1544,81 @@ Neither profile edit has been tested in the game. The game may show a feat as ne
 time it starts. That notification and the unlocked switch value `true` have yet to be observed.
 Use `tld_save_apply.py` to put the edited profile in place after a checked backup.
 
+## The feats a game uses
+
+The survival save holds an ordered list of the feats enabled for that game. To see it, run `feats`
+on the save. Each line gives the display name and the name stored in the list. An unfamiliar name is
+shown as written and marked as unknown.
+
+```powershell
+python tld_save_edit.py feats $save
+```
+
+```text
+Cold Fusion (ColdFusion)
+Expert Trapper (ExpertTrapper)
+2 feats in use in sandbox1.
+```
+
+The second invented save starts with an empty list.
+
+```powershell
+python tld_save_edit.py feats $donor
+```
+
+```text
+This game uses no feats.
+0 feats in use in sandbox2.
+```
+
+Give `set-feats` the data names in the order you want. Upper and lower case both work. The edit
+replaces the whole list and refuses a duplicate, an unknown name or a list the save already holds.
+
+```powershell
+python tld_save_edit.py set-feats $save --feats freerunner NightWalker --out "$env:TEMP\sandbox1.edited"
+```
+
+```text
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
+Before:   ColdFusion, ExpertTrapper
+After:    FreeRunner, NightWalker
+Checked:  the edited save rebuilds exactly and differs only in the enabled feat list
+Checked:  2 of 3 entries are byte for byte unchanged (all except global)
+This tool does not know how many feats this difficulty allows. The profile decides which feats are unlocked.
+Untested: no save changed by set-feats has been loaded in the game yet.
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,590 bytes
+SHA-256:  ca60349b9fb3be1a81ffed9dcce37d63f6be9fe762bef8f02ffe7119ca106a33
+sandbox1 itself was not changed.
+```
+
+Use `--none` to clear the list. This example starts again from the original first save.
+
+```powershell
+python tld_save_edit.py set-feats $save --none --out "$env:TEMP\sandbox1.edited"
+```
+
+```text
+Save:     sandbox1, 6,606 bytes, passes the exact rebuild check
+Before:   ColdFusion, ExpertTrapper
+After:    (none)
+Checked:  the edited save rebuilds exactly and differs only in the enabled feat list
+Checked:  2 of 3 entries are byte for byte unchanged (all except global)
+This tool does not know how many feats this difficulty allows. The profile decides which feats are unlocked.
+Untested: no save changed by set-feats has been loaded in the game yet.
+Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,545 bytes
+SHA-256:  dd19e1d07105dffa41ea534a04ebfbf76a0d0e5b02688e0b19415f021ecb8345
+sandbox1 itself was not changed.
+```
+
+BookSmarts, ColdFusion, ExpertTrapper, FreeRunner and SnowWalker have been seen in this list in
+game-written saves. The other accepted names come from the game's code. They are EfficientMachine,
+FireMaster, StraightToHeart, BlizzardWalker, MasterHunter, SettledMind, CelestialNavigator and
+NightWalker. None of those eight has been observed in a game-written list.
+
+The profile decides which feats are unlocked. This edit changes only the list in `global` in the
+chosen save. The number of feats allowed at each difficulty and whether the game accepts a longer
+list are unknown. No save changed by `set-feats` has been loaded in the game yet.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -1556,8 +1633,8 @@ python tld_save_apply.py apply $save --from "$env:TEMP\sandbox1.edited"
 For the example save, whose folder plays the game's save folder here, `apply` prints:
 
 ```text
-Save:       sandbox1, 6,497 bytes, last saved by the game at 2026-01-10 09:30:00
-Edited:     C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,489 bytes
+Save:       sandbox1, 6,606 bytes, last saved by the game at 2026-01-10 09:30:00
+Edited:     C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,583 bytes
 Changes:    1 value differs
               m_Dict > global > m_Inventory_Serialized > m_SerializedItems[2] > m_SerializedGear > m_StackableItemSerialized > m_UnitsProxy: 23 -> 50
 Checked:    the game is not running
@@ -1648,14 +1725,14 @@ example save the two commands print:
 
 ```text
 backup                                 bytes  the save as of
-sandbox1.backup-20260110-101500        6,497  2026-01-10 09:30:00
+sandbox1.backup-20260110-101500        6,606  2026-01-10 09:30:00
 1 backup of sandbox1 in C:\Users\you\TLD-save-backups, newest first.
 To put one back: python tld_save_apply.py restore "C:\Users\you\AppData\Local\Temp\tld-example\sandbox1" --from "C:\Users\you\TLD-save-backups\BACKUP_NAME"
 ```
 
 ```text
-Save:       sandbox1, 6,489 bytes, last saved by the game at 2026-01-10 09:30:00
-Restoring:  C:\Users\you\TLD-save-backups\sandbox1.backup-20260110-101500, 6,497 bytes, the save as of 2026-01-10 09:30:00
+Save:       sandbox1, 6,583 bytes, last saved by the game at 2026-01-10 09:30:00
+Restoring:  C:\Users\you\TLD-save-backups\sandbox1.backup-20260110-101500, 6,606 bytes, the save as of 2026-01-10 09:30:00
 Checked:    the game is not running
 Checked:    that file passes the exact rebuild check and is a copy of sandbox1
 Backup:     C:\Users\you\TLD-save-backups\sandbox1.backup-20260110-102000, read back and identical
@@ -1761,8 +1838,8 @@ python tld_save_apply.py apply $save --from "$env:TEMP\sandbox1.step3" --dry-run
 anything. For these three edits, made after the `restore` above, it prints:
 
 ```text
-Save:       sandbox1, 6,497 bytes, last saved by the game at 2026-01-10 09:30:00
-Edited:     C:\Users\you\AppData\Local\Temp\sandbox1.step3, 6,487 bytes
+Save:       sandbox1, 6,606 bytes, last saved by the game at 2026-01-10 09:30:00
+Edited:     C:\Users\you\AppData\Local\Temp\sandbox1.step3, 6,568 bytes
 Removed:    1 inventory entry (entry numbers as in the save)
               entry 10, GEAR_BirchbarkTea
 Added:      1 inventory entry (entry numbers as in the edited file)

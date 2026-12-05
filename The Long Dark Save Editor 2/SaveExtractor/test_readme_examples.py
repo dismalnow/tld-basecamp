@@ -113,6 +113,11 @@ GUIDE: Tuple[Step, ...] = (
     Step(f"python tld_profile.py set-feat $profileFile --feat FireMaster --to 73 {PROFILE_OUT}", ALL),
     Step(f"python tld_profile.py set-feat $profileFile --feat MasterHunter --to yes {PROFILE_OUT}", ALL),
     Step(f"python tld_profile.py unlock-feats $profileFile {PROFILE_OUT}", ALL),
+    # The feats a game uses
+    Step("python tld_save_edit.py feats $save", ALL),
+    Step("python tld_save_edit.py feats $donor", ALL),
+    Step(f"python tld_save_edit.py set-feats $save --feats freerunner NightWalker {EDITED}", ALL),
+    Step(f"python tld_save_edit.py set-feats $save --none {EDITED}", ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,

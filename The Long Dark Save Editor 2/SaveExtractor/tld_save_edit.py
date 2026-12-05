@@ -12,6 +12,7 @@ Usage:
     python tld_save_edit.py photos SAVE
     python tld_save_edit.py player SAVE
     python tld_save_edit.py skills SAVE
+    python tld_save_edit.py feats SAVE
     python tld_save_edit.py afflictions SAVE
     python tld_save_edit.py position SAVE
     python tld_save_edit.py set-count SAVE --item GEAR_NAME --count N --out NEW_FILE [--entry N]
@@ -30,6 +31,7 @@ Usage:
                                             [--hydration PERCENT] [--rest PERCENT] [--warmth PERCENT]
                                             --out NEW_FILE
     python tld_save_edit.py set-skill SAVE --skill NAME --points N --out NEW_FILE
+    python tld_save_edit.py set-feats SAVE (--feats NAME [NAME ...] | --none) --out NEW_FILE
     python tld_save_edit.py cure SAVE --out NEW_FILE
     python tld_save_edit.py set-position SAVE [--x X] [--y Y] [--z Z] --out NEW_FILE
 
@@ -71,6 +73,9 @@ is 0, and set-player puts such a number in where the game writes it.
 skills lists the points of the nine skills, and set-skill changes the points of one. The
 save holds points and no level.
 
+feats lists the feats enabled for this game. set-feats replaces their ordered list.
+The survival profile holds progress toward unlocking feats across games.
+
 afflictions lists five kinds of affliction: hypothermia, sprain pain, sprained ankles,
 sprained wrists and burns. cure ends every case of those five that the save holds. A save
 can hold other afflictions. This tool does not read them and leaves them as they are.
@@ -80,7 +85,7 @@ moves the character inside that scene: give one or more of --x, --y and --z, whe
 height. The tool does not know the ground, so take the numbers from a spot that is known to
 be good. Write a number that has an exponent after an equals sign: --y=-1.19E-07.
 
-No save changed by add-item has been loaded in the game yet. Each other edit command has
+No save changed by set-feats has been loaded in the game yet. Each other edit command has
 produced a save that was then loaded in the game. cure has ended each
 of its five kinds of affliction there, and set-rounds has loaded a rifle and a camera.
 
@@ -120,10 +125,11 @@ from dataclasses import dataclass
 from decimal import MAX_PREC, Context, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
 from pathlib import Path
-from typing import Dict, FrozenSet, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
+from typing import Dict, FrozenSet, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union, cast
 
 import tld_save_codec as codec
 import tld_taxonomy as taxonomy
+from tld_feats import GAME_FEATS, feat_name
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
 from tld_units import KG_PER_POUND, LITERS_PER_US_GALLON, metric_amount, us_amount
 
@@ -182,9 +188,9 @@ _SCABBARD_RIFLES: FrozenSet[str] = frozenset({
 # Kinds of edit that no one has loaded in the game yet. Their output says so. add-item stood
 # here until the game, v2.60, showed seven items that it had added, let one be dropped and picked
 # up, one be worn and one be eaten, and wrote the others into its own next save as they were
-# added. So this set is empty. A kind of edit that the tool learns later goes in here until the
+# added. A kind of edit that the tool learns later goes in here until the
 # owner has seen it in the game.
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset()
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-feats"})
 # Afflictions that cure has not yet ended in a save that was then loaded in the game. Its
 # output says so when it ends one of them. The five kinds that cure knows were all loaded in
 # the game, so this set is empty too. A kind that cure learns later goes in here until the
@@ -2567,6 +2573,65 @@ def set_skill_points(original: bytes, skill: str, points: int) -> SkillEdit:
 
 
 # ---------------------------------------------------------------------------
+# Feats enabled for this game
+# ---------------------------------------------------------------------------
+
+_FEATS_RECORD = "m_FeatsEnabledSerialized"
+_ENABLED_FEATS = "m_FeatsEnabledThisSandbox"
+
+
+def _enabled_list(save: DecodedSave) -> List[str]:
+    document = save.entries.get("global")
+    record = document.get(_FEATS_RECORD) if isinstance(document, dict) else None
+    fields = record.value if isinstance(record, NestedJson) else None
+    held = fields.get(_ENABLED_FEATS) if isinstance(fields, dict) else None
+    if not isinstance(held, list) or not all(isinstance(name, str) for name in held):
+        raise EditError(f"global must hold {_FEATS_RECORD} with {_ENABLED_FEATS} as a list of names. "
+                        "Choose a save that holds that list")
+    return cast(List[str], held)
+
+
+def list_enabled_feats(save: DecodedSave) -> Tuple[str, ...]:
+    """The game's ordered list, including names this tool has never seen."""
+    return tuple(_enabled_list(save))
+
+
+@dataclass(frozen=True)
+class EnabledFeatEdit:
+    data: bytes
+    before: Tuple[str, ...]
+    after: Tuple[str, ...]
+    entries: int
+    unchanged_entries: int
+
+
+def set_enabled_feats(original: bytes, names: Sequence[str]) -> EnabledFeatEdit:
+    """Replace the enabled list. An empty sequence clears it."""
+    choices = tuple(GAME_FEATS)
+    try:
+        wanted = tuple(feat_name(name, choices) for name in names)
+    except ValueError as error:
+        raise EditError(str(error)) from error
+    for index, name in enumerate(wanted):
+        if name in wanted[:index]:
+            raise EditError(f"{name} was given twice. Name each feat only once")
+    save = _decode_for_edit(original)
+    held = _enabled_list(save)
+    before = tuple(held)
+    if before == wanted:
+        raise EditError("This game already uses that list of feats. Nothing to change")
+    path = f"{codec.ENTRY_TABLE} > global > {_FEATS_RECORD} > {_ENABLED_FEATS}"
+    expected = list(differences(list(before), list(wanted), path))
+    held[:] = wanted
+    edited = codec.encode_save(save)
+    entries, unchanged = _prove_changes(original, edited, expected)
+    # A difference in length reports only the two lengths. Read back the names and their order as well.
+    if list_enabled_feats(codec.decode_save(edited)) != wanted:
+        raise EditError("safety check failed: the edited list does not hold exactly the names asked for")
+    return EnabledFeatEdit(edited, before, wanted, entries, unchanged)
+
+
+# ---------------------------------------------------------------------------
 # Afflictions
 # ---------------------------------------------------------------------------
 
@@ -3164,6 +3229,51 @@ def _run_skill_edit(path: Path, out: Path, skill: str, points: int) -> int:
     return 0
 
 
+def _run_feats(path: Path) -> int:
+    data = _read_save(path)
+    if data is None:
+        return 2
+    try:
+        listed = list_enabled_feats(codec.decode_save(data))
+    except (EditError, codec.SaveFormatError) as error:
+        print(f"Refused: {error}", file=sys.stderr)
+        return 1
+    if not listed:
+        print("This game uses no feats.")
+    for name in listed:
+        print(f"{GAME_FEATS[name]} ({name})" if name in GAME_FEATS else f"{name} (not known to this tool)")
+    print(f"{_count_text(len(listed), 'feat')} in use in {path.name}.")
+    return 0
+
+
+def _run_feat_edit(path: Path, out: Path, names: Sequence[str]) -> int:
+    data = _read_save(path)
+    if data is None:
+        return 2
+    try:
+        check_new_file_path(out)
+        edit = set_enabled_feats(data, names)
+        write_new_file(out, edit.data)
+    except (EditError, codec.SaveFormatError) as error:
+        print(f"Refused: {error}", file=sys.stderr)
+        print("Nothing was written.", file=sys.stderr)
+        return 1
+    print(f"Save:     {path.name}, {len(data):,} bytes, passes the exact rebuild check")
+    print(f"Before:   {', '.join(edit.before) or '(none)'}")
+    print(f"After:    {', '.join(edit.after) or '(none)'}")
+    print("Checked:  the edited save rebuilds exactly and differs only in the enabled feat list")
+    print(f"Checked:  {edit.unchanged_entries} of {edit.entries} entries are byte for byte unchanged "
+          "(all except global)")
+    print("This tool does not know how many feats this difficulty allows. The profile decides which feats "
+          "are unlocked.")
+    if "set-feats" in NOT_TESTED_IN_GAME:
+        print("Untested: no save changed by set-feats has been loaded in the game yet.")
+    print(f"Written:  {out}, {len(edit.data):,} bytes")
+    print(f"SHA-256:  {hashlib.sha256(edit.data).hexdigest()}")
+    print(f"{path.name} itself was not changed.")
+    return 0
+
+
 def _run_afflictions(path: Path) -> int:
     data = _read_save(path)
     if data is None:
@@ -3636,13 +3746,15 @@ Examples:
   python tld_save_edit.py player sandbox1
   python tld_save_edit.py set-player sandbox1 --condition 100 --hydration 100 --out sandbox1.edited
   python tld_save_edit.py skills sandbox1
+  python tld_save_edit.py feats sandbox1
+  python tld_save_edit.py set-feats sandbox1 --feats FreeRunner NightWalker --out sandbox1.edited
   python tld_save_edit.py set-skill sandbox1 --skill cooking --points 150 --out sandbox1.edited
   python tld_save_edit.py afflictions sandbox1
   python tld_save_edit.py cure sandbox1 --out sandbox1.edited
   python tld_save_edit.py position sandbox1
   python tld_save_edit.py set-position sandbox1 --x 3.5 --z -1.25 --out sandbox1.edited
 
-No save changed by add-item has been loaded in the game yet. Each other edit has been tried in the game.
+No save changed by set-feats has been loaded in the game yet. Each other edit has been tried in the game.
 Exit codes: 0 done, 1 refused (the reason is printed), 2 the save was not found or an
 option was wrong.
         """,
@@ -3657,6 +3769,7 @@ option was wrong.
                        ("photos", "list the saved photos, image files and shots left in inventory cameras"),
                        ("player", "list the player's condition, calories, hydration, rest and warmth"),
                        ("skills", "list the points of the nine skills"),
+                       ("feats", "list the feats enabled for this game"),
                        ("afflictions", "list hypothermia, sprain pain, sprained ankles and wrists, and burns"),
                        ("position", "print the scene the save is in and where the character stands")):
         listing = commands.add_parser(name, help=text)
@@ -3815,7 +3928,17 @@ option was wrong.
                                    help=f"{meaning}, from -{MAX_COORDINATE:g} to {MAX_COORDINATE:g}")
     set_position_.add_argument("--out", required=True, type=Path, metavar="NEW_FILE",
                                help="the file to create. It must not exist yet")
+    set_feats = commands.add_parser("set-feats", help="replace the list of feats enabled for this game")
+    set_feats.add_argument("save", type=Path, metavar="SAVE", help="the save file to read")
+    choice = set_feats.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--feats", nargs="+", metavar="NAME", help="the feat names in the order to use")
+    choice.add_argument("--none", action="store_true", help="use no feats")
+    set_feats.add_argument("--out", required=True, type=Path, metavar="NEW_FILE", help="a new output file")
     args = parser.parse_args(argv)
+    if args.command == "feats":
+        return _run_feats(args.save)
+    if args.command == "set-feats":
+        return _run_feat_edit(args.save, args.out, args.feats or ())
     if args.command == "player":
         return _run_player(args.save)
     if args.command == "position":
