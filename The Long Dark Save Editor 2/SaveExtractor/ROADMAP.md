@@ -15,7 +15,7 @@ change finishes or advances an item, update this file in the same commit.
 | I | Inventory edits: add an item, remove an item, repair everything, liters, calories, rounds, film in the camera | Built and tested in game |
 | P | Player edits: condition, calories, thirst, fatigue, cold, position, cure afflictions, skills | Built and tested in game, `cure` for all five kinds of affliction it knows. The block is closed. More kinds of affliction come later |
 | Trader | The Trader: read his state (trust, contacts, offers, special requests), a report command, and one edit (trust) | Not started. Parked until the owner knows the Trader better. The place in the order and the edit are not decided |
-| Feats | Feats and profile edits | Not started. Next in the order. It starts with a listing of what the profile of the survival game holds. Then the owner says which values an edit reaches |
+| Feats | Feats and profile edits | In progress. Built: the feats in the profile, as a listing and two edits. Not tested in game. To come: putting an edited profile in place, then the feats that one game uses. The detail is below |
 | T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started. It comes after Feats |
 | Settings | The settings of the survival game: list and change key bindings and options | Not started. In the settings files checked, the codec already rebuilds the file byte for byte. The place in the order is not decided |
 | Story | The story game: the features of the blocks above, ported to its saves, its profile and its settings | Not started. It comes after the survival blocks, as a port. Open before it starts: the codec does not rebuild the story game's profile and settings files yet, and no story save has been checked |
@@ -53,6 +53,16 @@ change finishes or advances an item, update this file in the same commit.
 | Cure afflictions | Built for the five kinds that a real save has shown in use or that are stored the same way: hypothermia, sprain pain, sprained ankles, sprained wrists and burns. `afflictions` lists them, and `cure` ends every case. Tested in game for all five. Other afflictions wait for a save that holds one |
 | Position | Built: `position` prints the scene and where the character stands, and `set-position` moves the character inside that scene. Tested in game. The tool does not know the ground, so the numbers have to come from a spot that is known to be good |
 
+## Feats in detail
+
+| Item | State |
+|---|---|
+| Feat progress in the profile | Built: `feats` of `tld_profile.py` lists the twelve feats that the profile of the survival game holds. Nine have a counter and a limit, and three have a switch. `set-feat` changes one feat, and `unlock-feats` sets every feat that is still locked to its limit. An edit writes a new file and proves its result: the profile rebuilds exactly, and it differs from the original in the values asked for and nowhere else. The fractions that the game keeps beside a counter, records that the tool does not know and the list of badges already shown stay as they are. A profile of an older build, which holds fewer feats, is read as well. Not tested in game |
+| The limits | Five limits are confirmed by profiles that the game wrote: Book Smarts, Cold Fusion, Free Runner, Snow Walker and Expert Trapper. Four come from the C# editor and wait for a test in the game: Efficient Machine, Fire Master, Straight to the Heart and Blizzard Walker. The listing says which |
+| Putting an edited profile in place | Not started |
+| The feats one game uses | Not started |
+| A test in the game | Open: the owner loads an edited profile, and a save with an edited list of feats. The game's own console can unlock every feat, which gives a profile to compare an edited one with |
+
 ## Review fixes
 
 A review of the edits and of the `apply` command reported ten findings. Each one was checked
@@ -87,7 +97,7 @@ that it can be given to other people.
 | Item | State |
 |---|---|
 | The file of item records | Done: a record in the file holds nothing that belongs to the save it comes from. It holds the item as it was: its condition, the count of a stack, fuel, calories |
-| The guide, `README.md` | Done. Every output that it shows for a save comes from two invented saves, which `tld_example_save.py` writes, and `test_readme_examples.py` runs the commands of the guide and compares |
+| The guide, `README.md` | Done. Every output that it shows for a save or a profile comes from two invented saves and one invented profile, which `tld_example_save.py` writes, and `test_readme_examples.py` runs the commands of the guide and compares |
 | This file, the comments in the code and the tests | Done: no count taken from real saves, no date of a test, and invented numbers in the tests |
 | The readings from the game | They stay, by their nature: what the game showed for a weight or a volume. They are in two tables of the guide and in the weight test that rebuilds the inventory they were read from |
 

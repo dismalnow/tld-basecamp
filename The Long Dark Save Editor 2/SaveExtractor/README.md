@@ -23,12 +23,15 @@ game's own files needs `UnityPy`.
 | `test_tld_save_codec.py` | Tests for `tld_save_codec.py` |
 | `tld_save_edit.py` | Changes a save and writes the result to a new file. One value of one inventory item: its count, its condition, the liquid it holds, the calories left in it, or the rounds loaded in it. Or the condition of every inventory item at once. Or one item taken out of the inventory, or another one of an item added to it, or an item added that the inventory does not hold, from a file of item records or from another save. Or the player's own values: condition, calories, and the bars for thirst, fatigue and cold. Or the points of one skill. Or an end to hypothermia, sprains and burns. Or the place where the character stands. Its `build-records` and `catalog` commands make and list a file of item records |
 | `test_tld_save_edit.py` | Tests for `tld_save_edit.py` |
+| `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
+| `tld_feats.py` | The names and counter limits of the survival feats |
+| `test_tld_profile.py` | Tests for the profile listing and edits |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Puts an edited file in place of the live save after a checked backup, and puts a backup back |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
-| `tld_example_save.py` | Writes two invented saves into a new folder, to try the tools on. The outputs that this guide shows for a save were made with them |
+| `tld_example_save.py` | Writes two invented saves and a survival profile to try the tools on |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
-| `test_readme_examples.py` | Runs the commands of this guide on the two invented saves and compares what they print with the outputs shown here |
+| `test_readme_examples.py` | Checks this guide's output against the invented saves and profile |
 | `ROADMAP.md` | What gets built next, in what order, and where each piece stands |
 
 Run the commands below from this folder. From anywhere else, put this folder's full
@@ -42,26 +45,30 @@ $save = "$env:TEMP\tld-example\sandbox1"
 python tld_save_edit.py items $save
 ```
 
-`tld_example_save.py` writes two invented saves into a folder that is new or empty:
+`tld_example_save.py` writes two invented saves and a profile into a new or empty folder.
 
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,497 bytes
 SHA-256:  e0bf3d216afc99897ea4c97334004ecf3a128e7155e0f62837092c301cb0ae01
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,436 bytes
 SHA-256:  734c09ebbfdd24c7fae946c83d6d1612933fe60497e197f18c86628158c9c05e
-These two saves are invented. No game wrote them, and no game has loaded them.
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1,045 bytes
+SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
+The two saves and the profile are invented. No game wrote them, and no game has loaded them.
 ```
 
 - `sandbox1` is a small survival save: a character in a gas station with 24 items, a sprained
   ankle and two photos. The examples below read and change this one.
 - `sandbox2` holds a few other items. It is the second save where an example needs one.
 
-Nothing in the two files comes from a game that somebody played. The numbers are invented. The
+- `profile_survival.189457` holds invented feat progress shared between games.
+
+Nothing in these files comes from a game that somebody played. The numbers are invented. The
 items are records from `tld_item_records.jsonl`, which hold an item as it was (its condition,
 fuel, calories) and nothing that belongs to a save. No game wrote these files and no game has
 loaded them. They are for the tools here, so keep them out of the game's save folder.
 
-Every output that this guide shows for a save was made with these two files, so each example
+The outputs for saves and profiles in this guide come from these invented files, so each example
 can be run as it stands. `test_readme_examples.py` runs them all and compares what they print
 with this guide. `items` lists what `sandbox1` carries:
 
@@ -107,7 +114,7 @@ Things to know about the examples:
 - Each edit below writes `sandbox1.edited` into your temp folder, and an edit never writes over
   a file. Delete that file before the next example: `Remove-Item "$env:TEMP\sandbox1.edited"`.
 - The outputs show Windows paths, with `C:\Users\you` as the home folder.
-- `tld_example_save.py` never writes over a file. When it cannot write both saves, it takes
+- `tld_example_save.py` never writes over a file. When it cannot write all three files, it takes
   away what it wrote and says why, so a second run is not refused.
 
 ## Read a save
@@ -1414,6 +1421,126 @@ Things to know about moving:
 - A number with a minus sign and an exponent can be taken for an option. Write it after an
   equals sign: `--y=-1.1920929E-07`.
 
+## Feats in the profile
+
+The survival profile holds feat progress across games. In the survival save folder, look for
+`profile_survival.` followed by digits. The highest number is the current build's profile.
+The build number inside the file can differ from the one in its name.
+
+To list the invented profile, set the path in PowerShell.
+
+```powershell
+$profileFile = "$env:TEMP\tld-example\profile_survival.189457"
+```
+
+```powershell
+python tld_profile.py feats $profileFile
+```
+
+```text
+Book Smarts (BookSmarts)  37 of 250 hours of research  locked
+Cold Fusion (ColdFusion)  100.0 of 100 days  unlocked
+Efficient Machine (EfficientMachine)  410.25 of 12000 hours  locked
+Fire Master (FireMaster)  0 of 1000 fires started  locked
+Free Runner (FreeRunner)  12.5 of 50 kilometers  locked
+Snow Walker (SnowWalker)  243.75 of 1000 kilometers  locked
+Expert Trapper (ExpertTrapper)  100 of 100 rabbits snared  unlocked
+Straight to the Heart (StraightToHeart)  19 of 250 items consumed  locked
+Blizzard Walker (BlizzardWalker)  14.25 of 480 hours outside in blizzards  locked
+Master Hunter (MasterHunter)  locked
+Settled Mind (SettledMind)  locked
+Celestial Navigator (CelestialNavigator)  locked
+Unconfirmed limits: EfficientMachine, FireMaster, StraightToHeart, BlizzardWalker (from the C# editor).
+Unlocked: 2 of 12 feats held.
+```
+
+For each counter, the listing gives the stored amount, the limit in the unmodified game and what it counts.
+At or above that limit the feat is unlocked. A missing counter counts as zero. Older builds can omit entire
+feats. The listing names those separately and identifies unfamiliar fields without printing their contents.
+Three feats have a switch in place of a counter. Night Walker has no supported profile field.
+
+| Feat | Limit | Source of the limit |
+|---|---:|---|
+| Book Smarts | 250 hours of research | Profile written by the game |
+| Cold Fusion | 100 days | Profile written by the game |
+| Efficient Machine | 12000 hours | C# editor |
+| Fire Master | 1000 fires started | C# editor |
+| Free Runner | 50 kilometers | Profile written by the game |
+| Snow Walker | 1000 kilometers | Profile written by the game |
+| Expert Trapper | 100 rabbits snared | Profile written by the game |
+| Straight to the Heart | 250 items consumed | C# editor |
+| Blizzard Walker | 480 hours outside in blizzards | C# editor |
+
+Use the data name in parentheses with `--feat`, in any mix of upper and lower case. Give a whole counter
+a whole number, or give a decimal counter up to two decimal places. The range is zero through the limit.
+The word `unlocked` sets a counter to its limit. A missing counter is put first in its record.
+
+```powershell
+python tld_profile.py set-feat $profileFile --feat FireMaster --to 73 --out "$env:TEMP\profile.edited"
+```
+
+```text
+Profile:  profile_survival.189457, 1,045 bytes, passes the exact rebuild check
+Change:   Fire Master (FireMaster)  0 -> 73
+Checked:  the edited profile rebuilds exactly and differs only in the values shown
+Checked:  the entry table is empty
+Untested: no profile changed by set-feat has been loaded in the game yet.
+Written:  C:\Users\you\AppData\Local\Temp\profile.edited, 1,046 bytes
+SHA-256:  71f37ca0d614d3bf7463da39f3e6f850cc6b4f9dcc432aa7a40b8e625687be01
+profile_survival.189457 itself was not changed.
+```
+
+Master Hunter, Settled Mind and Celestial Navigator take `yes`, `no` or `unlocked`. The next two examples
+also start from the original profile. Give each output a fresh name if keeping the previous example.
+
+```powershell
+python tld_profile.py set-feat $profileFile --feat MasterHunter --to yes --out "$env:TEMP\profile.edited"
+```
+
+```text
+Profile:  profile_survival.189457, 1,045 bytes, passes the exact rebuild check
+Change:   Master Hunter (MasterHunter)  false -> true
+Checked:  the edited profile rebuilds exactly and differs only in the values shown
+Checked:  the entry table is empty
+Untested: no profile changed by set-feat has been loaded in the game yet.
+Written:  C:\Users\you\AppData\Local\Temp\profile.edited, 1,049 bytes
+SHA-256:  ccb7cbed2abb35cdee9bcb1c82bc9fd05d0bbadef8e71e32ad13455b285d53e1
+profile_survival.189457 itself was not changed.
+```
+
+`unlock-feats` unlocks every known feat present in the profile that still needs progress. A counter above
+its limit keeps its value. Fractional accumulators, unknown records and the list of badges already shown
+are preserved. An unreadable feat stops a bulk edit.
+
+```powershell
+python tld_profile.py unlock-feats $profileFile --out "$env:TEMP\profile.edited"
+```
+
+```text
+Profile:  profile_survival.189457, 1,045 bytes, passes the exact rebuild check
+Change:   Book Smarts (BookSmarts)  37 -> 250
+Change:   Efficient Machine (EfficientMachine)  410.25 -> 12000.0
+Change:   Fire Master (FireMaster)  0 -> 1000
+Change:   Free Runner (FreeRunner)  12.5 -> 50.0
+Change:   Snow Walker (SnowWalker)  243.75 -> 1000.0
+Change:   Straight to the Heart (StraightToHeart)  19 -> 250
+Change:   Blizzard Walker (BlizzardWalker)  14.25 -> 480.0
+Change:   Master Hunter (MasterHunter)  false -> true
+Change:   Settled Mind (SettledMind)  false -> true
+Change:   Celestial Navigator (CelestialNavigator)  false -> true
+Unlocked: 10 feats
+Checked:  the edited profile rebuilds exactly and differs only in the values shown
+Checked:  the entry table is empty
+Untested: no profile changed by unlock-feats has been loaded in the game yet.
+Written:  C:\Users\you\AppData\Local\Temp\profile.edited, 1,031 bytes
+SHA-256:  1d3799f1edae73f2a2c184d01d0a2fb9851a4d6234595b72c83f6e57180bd3f9
+profile_survival.189457 itself was not changed.
+```
+
+Neither profile edit has been tested in the game. The game may show a feat as newly unlocked the next
+time it starts. That notification and the unlocked switch value `true` have yet to be observed.
+Use `tld_save_apply.py` to put the edited profile in place after a checked backup.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -1721,7 +1848,7 @@ python -m unittest -v
 ```
 
 The tests build their own small saves, so they need no game files. One test file,
-`test_readme_examples.py`, runs the commands of this guide on the two example saves and
+`test_readme_examples.py`, runs the guide's commands on the example saves and profile and
 compares what they print with the outputs shown here. To check your real saves as well, point
 `TLD_SAVE_DIR` at their folder first:
 

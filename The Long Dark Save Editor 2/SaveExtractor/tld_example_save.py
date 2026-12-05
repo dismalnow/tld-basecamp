@@ -2,12 +2,11 @@ r"""Write an invented save folder to try the tools on.
 
     python tld_example_save.py NEW_FOLDER
 
-NEW_FOLDER must not exist yet, or it must be empty. The tool writes two files into it:
-sandbox1, a survival save with a small inventory, and sandbox2, a second one that holds a few
-other items. The outputs that README.md shows for a save were made with these two files, so
+NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
+sandbox1 and sandbox2, and a survival profile. The outputs that README.md shows were made with them, so
 each example there can be run as it stands, without a save of your own.
 
-Nothing in the two files comes from a game that somebody played. The numbers are invented.
+Nothing in these files comes from a game that somebody played. The numbers are invented.
 The items are records from the file of item records next to this tool, which hold an item as
 it was and nothing that belongs to a save. No game wrote these files and no game has loaded
 them. They are for the tools in this folder.
@@ -23,6 +22,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import tld_save_codec as codec
 import tld_save_edit as edit
+from tld_feats import PROFILE_FEATS
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
 from tld_save_edit import EditError
 
@@ -273,6 +273,45 @@ def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
     return made
 
 
+def example_profile() -> bytes:
+    """An invented profile with counters, fractional progress and three locked switches."""
+    amounts = {
+        "BookSmarts": ("37", ""), "ColdFusion": ("100.0", "0.3125"),
+        "EfficientMachine": ("410.25", "0.4375"), "FireMaster": ("0", ""),
+        "FreeRunner": ("12.5", "6.750"), "SnowWalker": ("243.75", "11.125"),
+        "ExpertTrapper": ("100", ""), "StraightToHeart": ("19", "0.375"),
+        "BlizzardWalker": ("14.25", "0.625"),
+    }
+    feats: Dict[str, JsonValue] = {}
+    for feat in PROFILE_FEATS:
+        if feat.counter:
+            counter, fraction = amounts[feat.name]
+            record: Dict[str, JsonValue] = {feat.counter: Number(counter)}
+            if feat.accumulator:
+                record[feat.accumulator] = Number(fraction)
+            feats[feat.field] = NestedJson(record)
+        else:
+            feats[feat.field] = "false"
+    slot: Dict[str, JsonValue] = {
+        "m_ChangelistValidatedAgainst": Number("189463"),
+        "m_UnlockedAchievements": ["ExampleTrail"], "m_ViewedNotifications": ["ExampleNotice"],
+        "m_CinematicsViewed": ["ExampleOpening"], "m_TraderDialoguesHeard": [Number("17")],
+        "m_NumGamesPlayed": Number("6"),
+        "m_AllTimeStats": NestedJson([{"m_StatsDictionary": {"-17": "5.25", "42": "13"}}]),
+        "m_SandboxRecords": [], "m_BestTimes": {"ExampleCrossing": Number("9.75")},
+        "m_UnlockedBadgesViewed": ["ExampleBadge"], "m_UnlockedBadges": ["ExampleBadge"],
+        "m_FeatsSerialized": NestedJson(feats), "m_MostRecentChallengeMode": "ExampleCrossing",
+        "m_NewGameCustomModeString": "ExampleCustom", "m_UnlockedRegions": ["ExampleRange"],
+        "m_Version": Number("23"), "m_Changelist": Number("189463"), "m_Dict": {},
+        "CompressedSizeBytes": Number("827"),
+    }
+    data = codec.encode_save(DecodedSave(slot))
+    check = codec.verify_save(data)
+    if not check.identical:
+        raise EditError(f"the example profile does not pass the exact rebuild check: {check.detail}")
+    return data
+
+
 class LeftBehind(EditError):
     """Writing the example stopped half way, and a file of it could not be taken away again."""
 
@@ -296,9 +335,9 @@ def _take_away(written: Sequence[Path], made_folder: Optional[Path]) -> List[Pat
 
 
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the two example saves into a folder that is new or empty. Never overwrites anything.
+    """Write the saves and profile into a folder that is new or empty. Never overwrites anything.
 
-    When one of the two files cannot be written, what this run wrote is taken away again, so that a second
+    When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
     """
     if folder.exists() and not folder.is_dir():
@@ -307,6 +346,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
         raise EditError(f"the folder {folder} is not empty. Name a folder that does not exist yet, so that the "
                         "example saves cannot land among saves of your own")
     made = example_saves()
+    made[f"profile_survival.{BUILD}"] = example_profile()
     is_new = not folder.exists()
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -339,8 +379,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write two invented saves, sandbox1 and sandbox2, to try the tools on. The outputs that "
-                    "README.md shows for a save were made with them.")
+        description="Write two invented survival saves and a survival profile to try the tools on.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -356,7 +395,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for path, data in written:
         print(f"Written:  {path}, {len(data):,} bytes")
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-    print("These two saves are invented. No game wrote them, and no game has loaded them.")
+    print("The two saves and the profile are invented. No game wrote them, and no game has loaded them.")
     return 0
 
 

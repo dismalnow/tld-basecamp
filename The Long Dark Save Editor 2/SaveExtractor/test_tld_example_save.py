@@ -138,10 +138,11 @@ class ExampleSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             written = example.write_example(target)
-            self.assertEqual([path.name for path, _ in written], ["sandbox1", "sandbox2"])
+            made = {**self.saves, "profile_survival.189457": example.example_profile()}
+            self.assertEqual([path.name for path, _ in written], list(made))
             for path, data in written:
                 self.assertEqual(path.read_bytes(), data)
-                self.assertEqual(data, self.saves[path.name])
+                self.assertEqual(data, made[path.name])
             before = {path.name: path.read_bytes() for path in target.iterdir()}
             with self.assertRaises(EditError) as caught:
                 example.write_example(target)
@@ -155,20 +156,20 @@ class ExampleSaveTests(unittest.TestCase):
                              f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
             empty = Path(folder, "empty")
             empty.mkdir()
-            self.assertEqual(len(example.write_example(empty)), 2)
+            self.assertEqual(len(example.write_example(empty)), 3)
 
     def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             code, out, err = run_main(str(target))
             lines = out.splitlines()
-            self.assertEqual((code, err, len(lines)), (0, "", 5))
-            for index, name in enumerate(("sandbox1", "sandbox2")):
-                data = self.saves[name]
+            self.assertEqual((code, err, len(lines)), (0, "", 7))
+            made = {**self.saves, "profile_survival.189457": example.example_profile()}
+            for index, (name, data) in enumerate(made.items()):
                 self.assertEqual(lines[2 * index], f"Written:  {target / name}, {len(data):,} bytes")
                 self.assertEqual(lines[2 * index + 1], f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-            self.assertEqual(lines[4], "These two saves are invented. No game wrote them, and no game has "
-                             "loaded them.")
+            self.assertEqual(lines[6], "The two saves and the profile are invented. "
+                             "No game wrote them, and no game has loaded them.")
             code, out, err = run_main(str(target))
             self.assertEqual((code, out), (1, ""))
             self.assertTrue(err.startswith(f"Refused: the folder {target} is not empty."))

@@ -29,6 +29,7 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 from unittest import mock
 
 import tld_example_save as example
+import tld_profile as profile
 import tld_save_apply as apply
 import tld_save_codec as codec
 import tld_save_edit as edit
@@ -39,6 +40,7 @@ PATH_ENDS = '", '                   # where a path ends in a line that a tool pr
 NO_GAME = ["explorer.exe", "python.exe"]
 TOOLS: Dict[str, Callable[[Sequence[str]], int]] = {
     "tld_example_save.py": example.main,
+    "tld_profile.py": profile.main,
     "tld_save_codec.py": codec.main,
     "tld_save_edit.py": edit.main,
     "tld_save_apply.py": apply.main,
@@ -58,6 +60,7 @@ class Step(NamedTuple):
 
 
 EDITED = '--out "$env:TEMP\\sandbox1.edited"'
+PROFILE_OUT = '--out "$env:TEMP\\profile.edited"'
 GUIDE: Tuple[Step, ...] = (
     # An example save to try the tools on
     Step('python tld_example_save.py "$env:TEMP\\tld-example"', ALL),
@@ -105,6 +108,11 @@ GUIDE: Tuple[Step, ...] = (
     # Move the character
     Step("python tld_save_edit.py position $save", ALL),
     Step(f"python tld_save_edit.py set-position $save --x 3.5 --y 0.0274658 --z -1.25 {EDITED}", ALL),
+    # Feats in the profile
+    Step("python tld_profile.py feats $profileFile", ALL),
+    Step(f"python tld_profile.py set-feat $profileFile --feat FireMaster --to 73 {PROFILE_OUT}", ALL),
+    Step(f"python tld_profile.py set-feat $profileFile --feat MasterHunter --to yes {PROFILE_OUT}", ALL),
+    Step(f"python tld_profile.py unlock-feats $profileFile {PROFILE_OUT}", ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
@@ -179,6 +187,7 @@ class GuideExamples(unittest.TestCase):
             "$HOME": str(cls.home),
             "$save": str(temp / "tld-example" / "sandbox1"),
             "$donor": str(temp / "tld-example" / "sandbox2"),
+            "$profileFile": str(temp / "tld-example" / "profile_survival.189457"),
         }
         patches = (
             mock.patch.dict(os.environ, {"HOME": str(cls.home), "USERPROFILE": str(cls.home)}),
