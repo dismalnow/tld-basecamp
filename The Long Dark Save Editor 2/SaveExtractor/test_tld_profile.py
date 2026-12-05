@@ -38,7 +38,7 @@ LISTING = (
     "Expert Trapper (ExpertTrapper)  100 of 100 rabbits snared  unlocked",
     "Straight to the Heart (StraightToHeart)  19 of 250 items consumed  locked",
     "Blizzard Walker (BlizzardWalker)  14.25 of 480 hours outside in blizzards  locked",
-    "Master Hunter (MasterHunter)  locked",
+    "Big Cat Killer (MasterHunter)  locked",
     "Settled Mind (SettledMind)  locked",
     "Celestial Navigator (CelestialNavigator)  locked",
     "Unconfirmed limits: EfficientMachine, FireMaster, StraightToHeart, BlizzardWalker (from the C# editor).",

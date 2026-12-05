@@ -25,6 +25,8 @@ class Feat:
         return f"m_Feat_{self.name}Serialized"
 
 
+# The shown names are the game's own English text, v2.60. For two feats that is another name altogether
+# than the data name: the game shows MasterHunter as Big Cat Killer, and NightWalker as Darkwalker.
 PROFILE_FEATS: Tuple[Feat, ...] = (
     Feat("BookSmarts", "Book Smarts", "m_HoursResearch", "hours of research", 250, whole=True),
     Feat("ColdFusion", "Cold Fusion", "m_ElapsedDays", "days", 100, accumulator="m_HoursAccumulator"),
@@ -40,13 +42,13 @@ PROFILE_FEATS: Tuple[Feat, ...] = (
          whole=True, confirmed=False, accumulator="m_ItemConsumedAccumulator"),
     Feat("BlizzardWalker", "Blizzard Walker", "m_BlizzardHoursOutside", "hours outside in blizzards", 480,
          confirmed=False, accumulator="m_BlizzardHoursOutsideAccumulator"),
-    Feat("MasterHunter", "Master Hunter"),
+    Feat("MasterHunter", "Big Cat Killer"),
     Feat("SettledMind", "Settled Mind"),
     Feat("CelestialNavigator", "Celestial Navigator"),
 )
 BY_FIELD: Dict[str, Feat] = {feat.field: feat for feat in PROFILE_FEATS}
 GAME_FEATS: Dict[str, str] = {feat.name: feat.shown for feat in PROFILE_FEATS}
-GAME_FEATS["NightWalker"] = "Night Walker"
+GAME_FEATS["NightWalker"] = "Darkwalker"
 
 
 def feat_name(text: str, names: Sequence[str]) -> str:

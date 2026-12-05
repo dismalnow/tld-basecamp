@@ -68,8 +68,8 @@ class GameFeatTests(unittest.TestCase):
         self.source.write_bytes(codec.encode_save(save))
         code, out, err = self.command("feats")
         self.assertEqual((code, err), (0, ""), err)
-        self.assertEqual(out.splitlines(), ["Night Walker (NightWalker)", "TrailEcho (not known to this tool)",
-                                            "Master Hunter (MasterHunter)", "3 feats in use in sandbox2."])
+        self.assertEqual(out.splitlines(), ["Darkwalker (NightWalker)", "TrailEcho (not known to this tool)",
+                                            "Big Cat Killer (MasterHunter)", "3 feats in use in sandbox2."])
 
     def assert_edit(self, args: List[str], wanted: Sequence[str]) -> None:
         original = self.source.read_bytes()

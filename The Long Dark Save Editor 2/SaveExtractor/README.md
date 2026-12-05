@@ -1450,7 +1450,7 @@ Snow Walker (SnowWalker)  243.75 of 1000 kilometers  locked
 Expert Trapper (ExpertTrapper)  100 of 100 rabbits snared  unlocked
 Straight to the Heart (StraightToHeart)  19 of 250 items consumed  locked
 Blizzard Walker (BlizzardWalker)  14.25 of 480 hours outside in blizzards  locked
-Master Hunter (MasterHunter)  locked
+Big Cat Killer (MasterHunter)  locked
 Settled Mind (SettledMind)  locked
 Celestial Navigator (CelestialNavigator)  locked
 Unconfirmed limits: EfficientMachine, FireMaster, StraightToHeart, BlizzardWalker (from the C# editor).
@@ -1460,7 +1460,13 @@ Unlocked: 2 of 12 feats held.
 For each counter, the listing gives the stored amount, the limit in the unmodified game and what it counts.
 At or above that limit the feat is unlocked. A missing counter counts as zero. Older builds can omit entire
 feats. The listing names those separately and identifies unfamiliar fields without printing their contents.
-Three feats have a switch in place of a counter. Night Walker has no supported profile field.
+Three feats have a switch in place of a counter. The game has a thirteenth feat, Darkwalker, with the data
+name `NightWalker`. The profile commands do not support it: when a profile holds a record for it, the
+listing names that record as not known, and no edit changes it.
+
+Each feat is listed under the name that the game shows, taken from the game's own English text. For two
+feats that is another name altogether than the data name: the game shows `MasterHunter` as Big Cat Killer,
+and `NightWalker` as Darkwalker.
 
 | Feat | Limit | Source of the limit |
 |---|---:|---|
@@ -1493,7 +1499,7 @@ SHA-256:  71f37ca0d614d3bf7463da39f3e6f850cc6b4f9dcc432aa7a40b8e625687be01
 profile_survival.189457 itself was not changed.
 ```
 
-Master Hunter, Settled Mind and Celestial Navigator take `yes`, `no` or `unlocked`. The next two examples
+Big Cat Killer, Settled Mind and Celestial Navigator take `yes`, `no` or `unlocked`. The next two examples
 also start from the original profile. Give each output a fresh name if keeping the previous example.
 
 ```powershell
@@ -1502,7 +1508,7 @@ python tld_profile.py set-feat $profileFile --feat MasterHunter --to yes --out "
 
 ```text
 Profile:  profile_survival.189457, 1,045 bytes, passes the exact rebuild check
-Change:   Master Hunter (MasterHunter)  false -> true
+Change:   Big Cat Killer (MasterHunter)  false -> true
 Checked:  the edited profile rebuilds exactly and differs only in the values shown
 Checked:  the entry table is empty
 Untested: no profile changed by set-feat has been loaded in the game yet.
@@ -1528,7 +1534,7 @@ Change:   Free Runner (FreeRunner)  12.5 -> 50.0
 Change:   Snow Walker (SnowWalker)  243.75 -> 1000.0
 Change:   Straight to the Heart (StraightToHeart)  19 -> 250
 Change:   Blizzard Walker (BlizzardWalker)  14.25 -> 480.0
-Change:   Master Hunter (MasterHunter)  false -> true
+Change:   Big Cat Killer (MasterHunter)  false -> true
 Change:   Settled Mind (SettledMind)  false -> true
 Change:   Celestial Navigator (CelestialNavigator)  false -> true
 Unlocked: 10 feats
