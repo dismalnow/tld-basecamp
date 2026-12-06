@@ -74,7 +74,8 @@ skills lists the points of the nine skills, and set-skill changes the points of 
 save holds points and no level.
 
 feats lists the feats enabled for this game. set-feats replaces their ordered list.
-The survival profile holds progress toward unlocking feats across games.
+The survival profile holds progress toward unlocking feats across games. When the game loads
+a save, it can mark a feat on that list as unlocked in the profile.
 
 afflictions lists five kinds of affliction: hypothermia, sprain pain, sprained ankles,
 sprained wrists and burns. cure ends every case of those five that the save holds. A save
@@ -85,8 +86,7 @@ moves the character inside that scene: give one or more of --x, --y and --z, whe
 height. The tool does not know the ground, so take the numbers from a spot that is known to
 be good. Write a number that has an exponent after an equals sign: --y=-1.19E-07.
 
-No save changed by set-feats has been loaded in the game yet. Each other edit command has
-produced a save that was then loaded in the game. cure has ended each
+Each edit command has produced a save that was then loaded in the game. cure has ended each
 of its five kinds of affliction there, and set-rounds has loaded a rifle and a camera.
 
 The save you name is only read. The result goes to NEW_FILE, which must not exist yet and
@@ -188,9 +188,10 @@ _SCABBARD_RIFLES: FrozenSet[str] = frozenset({
 # Kinds of edit that no one has loaded in the game yet. Their output says so. add-item stood
 # here until the game, v2.60, showed seven items that it had added, let one be dropped and picked
 # up, one be worn and one be eaten, and wrote the others into its own next save as they were
-# added. A kind of edit that the tool learns later goes in here until the
-# owner has seen it in the game.
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-feats"})
+# added. set-feats stood here until the game, v2.60, loaded a save with an edited list of feats
+# and wrote the same list into its own next saves. A kind of edit that the tool learns later
+# goes in here until the owner has seen it in the game.
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset()
 # Afflictions that cure has not yet ended in a save that was then loaded in the game. Its
 # output says so when it ends one of them. The five kinds that cure knows were all loaded in
 # the game, so this set is empty too. A kind that cure learns later goes in here until the
@@ -3264,8 +3265,10 @@ def _run_feat_edit(path: Path, out: Path, names: Sequence[str]) -> int:
     print("Checked:  the edited save rebuilds exactly and differs only in the enabled feat list")
     print(f"Checked:  {edit.unchanged_entries} of {edit.entries} entries are byte for byte unchanged "
           "(all except global)")
-    print("This tool does not know how many feats this difficulty allows. The profile decides which feats "
-          "are unlocked.")
+    print("This tool does not know how many feats this difficulty allows.")
+    if edit.after:
+        print("Note:     when the game loads this save, it can mark a listed feat as unlocked in your "
+              "profile.")
     if "set-feats" in NOT_TESTED_IN_GAME:
         print("Untested: no save changed by set-feats has been loaded in the game yet.")
     print(f"Written:  {out}, {len(edit.data):,} bytes")
@@ -3754,7 +3757,7 @@ Examples:
   python tld_save_edit.py position sandbox1
   python tld_save_edit.py set-position sandbox1 --x 3.5 --z -1.25 --out sandbox1.edited
 
-No save changed by set-feats has been loaded in the game yet. Each other edit has been tried in the game.
+Each edit has been tried in the game.
 Exit codes: 0 done, 1 refused (the reason is printed), 2 the save was not found or an
 option was wrong.
         """,

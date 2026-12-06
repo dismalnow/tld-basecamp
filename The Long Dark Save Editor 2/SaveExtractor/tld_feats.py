@@ -27,21 +27,23 @@ class Feat:
 
 # The shown names are the game's own English text, v2.60. For two feats that is another name altogether
 # than the data name: the game shows MasterHunter as Big Cat Killer, and NightWalker as Darkwalker.
+# Every limit is confirmed by a profile that the game wrote. Four of them had come from the C# editor and
+# stood here as unconfirmed until the game's own console unlocked those feats and wrote the same numbers.
 PROFILE_FEATS: Tuple[Feat, ...] = (
     Feat("BookSmarts", "Book Smarts", "m_HoursResearch", "hours of research", 250, whole=True),
     Feat("ColdFusion", "Cold Fusion", "m_ElapsedDays", "days", 100, accumulator="m_HoursAccumulator"),
-    Feat("EfficientMachine", "Efficient Machine", "m_ElapsedHours", "hours", 12000, confirmed=False,
+    Feat("EfficientMachine", "Efficient Machine", "m_ElapsedHours", "hours", 12000,
          accumulator="m_HoursAccumulator"),
-    Feat("FireMaster", "Fire Master", "m_NumFiresStarted", "fires started", 1000, whole=True, confirmed=False),
+    Feat("FireMaster", "Fire Master", "m_NumFiresStarted", "fires started", 1000, whole=True),
     Feat("FreeRunner", "Free Runner", "m_ElapsedKilometers", "kilometers", 50,
          accumulator="m_MetersAccumulator"),
     Feat("SnowWalker", "Snow Walker", "m_ElapsedKilometers", "kilometers", 1000,
          accumulator="m_MetersAccumulator"),
     Feat("ExpertTrapper", "Expert Trapper", "m_RabbitSnaredCount", "rabbits snared", 100, whole=True),
     Feat("StraightToHeart", "Straight to the Heart", "m_ItemConsumedCount", "items consumed", 250,
-         whole=True, confirmed=False, accumulator="m_ItemConsumedAccumulator"),
+         whole=True, accumulator="m_ItemConsumedAccumulator"),
     Feat("BlizzardWalker", "Blizzard Walker", "m_BlizzardHoursOutside", "hours outside in blizzards", 480,
-         confirmed=False, accumulator="m_BlizzardHoursOutsideAccumulator"),
+         accumulator="m_BlizzardHoursOutsideAccumulator"),
     Feat("MasterHunter", "Big Cat Killer"),
     Feat("SettledMind", "Settled Mind"),
     Feat("CelestialNavigator", "Celestial Navigator"),

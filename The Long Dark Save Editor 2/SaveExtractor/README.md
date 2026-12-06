@@ -1453,7 +1453,6 @@ Blizzard Walker (BlizzardWalker)  14.25 of 480 hours outside in blizzards  locke
 Big Cat Killer (MasterHunter)  locked
 Settled Mind (SettledMind)  locked
 Celestial Navigator (CelestialNavigator)  locked
-Unconfirmed limits: EfficientMachine, FireMaster, StraightToHeart, BlizzardWalker (from the C# editor).
 Unlocked: 2 of 12 feats held.
 ```
 
@@ -1462,7 +1461,10 @@ At or above that limit the feat is unlocked. A missing counter counts as zero. O
 feats. The listing names those separately and identifies unfamiliar fields without printing their contents.
 Three feats have a switch in place of a counter. The game has a thirteenth feat, Darkwalker, with the data
 name `NightWalker`. The profile commands do not support it: when a profile holds a record for it, the
-listing names that record as not known, and no edit changes it.
+listing names that record as not known, and no edit changes it. The profile of the current build holds
+no feat record for Darkwalker. When the game's console unlocks every feat, it adds the badge
+`Badge_NowhereToHide2020Badge1` to the profile's list of unlocked badges, and the game's text names that
+badge Escape the Darkwalker. This tool does not edit badges.
 
 Each feat is listed under the name that the game shows, taken from the game's own English text. For two
 feats that is another name altogether than the data name: the game shows `MasterHunter` as Big Cat Killer,
@@ -1472,13 +1474,13 @@ and `NightWalker` as Darkwalker.
 |---|---:|---|
 | Book Smarts | 250 hours of research | Profile written by the game |
 | Cold Fusion | 100 days | Profile written by the game |
-| Efficient Machine | 12000 hours | C# editor |
-| Fire Master | 1000 fires started | C# editor |
+| Efficient Machine | 12000 hours | Profile written by the game, when its console unlocked the feat |
+| Fire Master | 1000 fires started | Profile written by the game, when its console unlocked the feat |
 | Free Runner | 50 kilometers | Profile written by the game |
 | Snow Walker | 1000 kilometers | Profile written by the game |
 | Expert Trapper | 100 rabbits snared | Profile written by the game |
-| Straight to the Heart | 250 items consumed | C# editor |
-| Blizzard Walker | 480 hours outside in blizzards | C# editor |
+| Straight to the Heart | 250 items consumed | Profile written by the game, when its console unlocked the feat |
+| Blizzard Walker | 480 hours outside in blizzards | Profile written by the game, when its console unlocked the feat |
 
 Use the data name in parentheses with `--feat`, in any mix of upper and lower case. Give a whole counter
 a whole number, or give a decimal counter up to two decimal places. The range is zero through the limit.
@@ -1540,14 +1542,16 @@ Change:   Celestial Navigator (CelestialNavigator)  false -> true
 Unlocked: 10 feats
 Checked:  the edited profile rebuilds exactly and differs only in the values shown
 Checked:  the entry table is empty
-Untested: no profile changed by unlock-feats has been loaded in the game yet.
 Written:  C:\Users\you\AppData\Local\Temp\profile.edited, 1,031 bytes
 SHA-256:  1d3799f1edae73f2a2c184d01d0a2fb9851a4d6234595b72c83f6e57180bd3f9
 profile_survival.189457 itself was not changed.
 ```
 
-Neither profile edit has been tested in the game. The game may show a feat as newly unlocked the next
-time it starts. That notification and the unlocked switch value `true` have yet to be observed.
+`unlock-feats` has been tested in the game, v2.60. The game loaded the edited profile, showed every feat
+that the profile holds as unlocked, gave no notice, and kept the values when it wrote the profile itself.
+The game's own console command for unlocking every feat writes the same values: each counter at the limit
+in the table above, and `true` for the three switches. `set-feat` writes the same fields one feat at a
+time. No profile that it wrote has been loaded in the game yet, and its output says so.
 Use `tld_save_apply.py` to put the edited profile in place after a checked backup.
 
 ## The feats a game uses
@@ -1590,8 +1594,8 @@ Before:   ColdFusion, ExpertTrapper
 After:    FreeRunner, NightWalker
 Checked:  the edited save rebuilds exactly and differs only in the enabled feat list
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-This tool does not know how many feats this difficulty allows. The profile decides which feats are unlocked.
-Untested: no save changed by set-feats has been loaded in the game yet.
+This tool does not know how many feats this difficulty allows.
+Note:     when the game loads this save, it can mark a listed feat as unlocked in your profile.
 Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,590 bytes
 SHA-256:  ca60349b9fb3be1a81ffed9dcce37d63f6be9fe762bef8f02ffe7119ca106a33
 sandbox1 itself was not changed.
@@ -1609,8 +1613,7 @@ Before:   ColdFusion, ExpertTrapper
 After:    (none)
 Checked:  the edited save rebuilds exactly and differs only in the enabled feat list
 Checked:  2 of 3 entries are byte for byte unchanged (all except global)
-This tool does not know how many feats this difficulty allows. The profile decides which feats are unlocked.
-Untested: no save changed by set-feats has been loaded in the game yet.
+This tool does not know how many feats this difficulty allows.
 Written:  C:\Users\you\AppData\Local\Temp\sandbox1.edited, 6,545 bytes
 SHA-256:  dd19e1d07105dffa41ea534a04ebfbf76a0d0e5b02688e0b19415f021ecb8345
 sandbox1 itself was not changed.
@@ -1619,11 +1622,18 @@ sandbox1 itself was not changed.
 BookSmarts, ColdFusion, ExpertTrapper, FreeRunner and SnowWalker have been seen in this list in
 game-written saves. The other accepted names come from the game's code. They are EfficientMachine,
 FireMaster, StraightToHeart, BlizzardWalker, MasterHunter, SettledMind, CelestialNavigator and
-NightWalker. None of those eight has been observed in a game-written list.
+NightWalker. All of those except NightWalker have been in a list that `set-feats` wrote and that the
+game then loaded and wrote back unchanged.
 
-The profile decides which feats are unlocked. This edit changes only the list in `global` in the
-chosen save. The number of feats allowed at each difficulty and whether the game accepts a longer
-list are unknown. No save changed by `set-feats` has been loaded in the game yet.
+`set-feats` has been tested in the game, v2.60. This edit changes only the list in `global` in the
+chosen save. The game loaded a save with an edited list and wrote the same list into its own next saves,
+with a profile that had unlocked every feat on the list and with one that had not.
+
+Know one effect before you switch on a feat that your profile has not unlocked. When the game loaded
+such a save, it marked the listed feats as unlocked in the profile. It did so for every listed feat that
+was still locked except Celestial Navigator. `set-feats` prints a note about it whenever the new list
+holds a feat. The number of feats allowed at each difficulty is unknown, and so is whether a running game
+uses every feat on a longer list.
 
 ## Put an edited save in place, or put a backup back
 

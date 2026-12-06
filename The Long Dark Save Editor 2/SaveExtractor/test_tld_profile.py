@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import tempfile
 import unittest
@@ -41,7 +42,6 @@ LISTING = (
     "Big Cat Killer (MasterHunter)  locked",
     "Settled Mind (SettledMind)  locked",
     "Celestial Navigator (CelestialNavigator)  locked",
-    "Unconfirmed limits: EfficientMachine, FireMaster, StraightToHeart, BlizzardWalker (from the C# editor).",
     "Unlocked: 2 of 12 feats held.",
 )
 
@@ -99,8 +99,7 @@ class ProfileTests(unittest.TestCase):
         before = self.source.read_bytes()
         code, out, err = self.run_tool(command, *args, "--out", str(self.out))
         self.assertEqual((code, err), (0, ""), err)
-        self.assertIn("Untested:", out)
-        self.assertIn(command, out)
+        self.assertEqual(f"Untested: no profile changed by {command} " in out, command == "set-feat")
         after = self.out.read_bytes()
         self.out.unlink()
         self.assertTrue(codec.verify_save(after).identical)
@@ -128,6 +127,14 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(codec.verify_save(self.original).identical)
         self.assertIsInstance(slot["m_AllTimeStats"], NestedJson)
         self.assertEqual(self.listing(), list(LISTING))
+
+    def test_a_limit_that_no_game_profile_confirms_is_named_in_the_listing(self) -> None:
+        feats = tuple(dataclasses.replace(feat, confirmed=feat.name != "FireMaster")
+                      for feat in self.tool.PROFILE_FEATS)
+        with mock.patch.object(self.tool, "PROFILE_FEATS", feats):
+            rows = self.listing()
+        self.assertEqual(rows[-2], "Unconfirmed limits: FireMaster (from the C# editor).")
+        self.assertEqual(rows[:-2] + rows[-1:], list(LISTING))
 
     def test_whole_decimal_and_switch_edits(self) -> None:
         for name, key, counter, value, old, new in (

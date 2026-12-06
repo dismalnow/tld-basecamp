@@ -18,7 +18,11 @@ from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
 from tld_save_edit import Difference, EditError, check_new_file_path, differences, write_new_file
 
 FEATS_FIELD = "m_FeatsSerialized"
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-feat", "unlock-feats"})
+# Kinds of profile edit that no one has loaded in the game yet. Their output says so. unlock-feats stood
+# here until the game, v2.60, loaded a profile that it had written, showed every feat as unlocked and
+# kept the values. set-feat writes the same fields one feat at a time, and no profile that it wrote has
+# been loaded yet.
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-feat"})
 
 
 def profile_fields(save: DecodedSave) -> Dict[str, JsonValue]:
@@ -92,7 +96,8 @@ def list_feats(save: DecodedSave) -> List[str]:
         omitted = f" (the profile leaves {feat.counter} out)" if stored is None else ""
         lines.append(f"{label}  {progress}{'unlocked' if ready else 'locked'}{omitted}")
     unconfirmed = ", ".join(feat.name for feat in PROFILE_FEATS if not feat.confirmed)
-    lines.append(f"Unconfirmed limits: {unconfirmed} (from the C# editor).")
+    if unconfirmed:
+        lines.append(f"Unconfirmed limits: {unconfirmed} (from the C# editor).")
     unknown = [field for field in fields if field not in BY_FIELD]
     if unknown:
         lines.append("Not known to this tool: " + ", ".join(unknown))

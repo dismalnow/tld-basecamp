@@ -5003,7 +5003,7 @@ class CommandTests(unittest.TestCase):
                                         "--count", "40", "--out", str(self.out))
         self.assertEqual(code, 0)
         self.assertNotIn("Untested", out)
-        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset({"set-feats"}))
+        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset())
         self.assertEqual(edit.CURE_NOT_TESTED_IN_GAME, frozenset())
         self.assertEqual(edit.ROUNDS_NOT_TESTED_IN_GAME, frozenset())
 
