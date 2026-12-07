@@ -2119,7 +2119,10 @@ or renamed file cannot establish its build. The internal changelist can differ f
 As with a save, a usable newest backup lets `apply` refuse to undo the last change unless you use
 `--allow-undo`. A change to a field outside feat progress makes that backup unsuitable for this check.
 If two files differ only in editable progress, their contents alone cannot identify who changed them.
-Putting an edited profile in place and restoring it have been checked with the invented profile only.
+
+Putting a profile in place has been tested in the game, v2.60. `apply` made its backup and put a profile
+that `unlock-feats` had written in place in the game's own folder, and the game loaded it. `restore` then
+put the backup back, and the game loaded that profile as well.
 
 ### Put edited survival settings in place
 
