@@ -3,11 +3,10 @@ r"""Tests that README.md shows what the tools print.
 Run from this folder:
     python -m unittest test_readme_examples -v
 
-GUIDE lists the command lines of README.md that work on the example saves, in the order of the
-guide. The tests run them in that order, on the two invented saves that tld_example_save.py
-writes, in a temporary folder that plays the home folder. They compare what each command prints
-with the output that README.md shows for it. So every output in the guide is what the tools print
-for the example saves, and none comes from a save of a game that somebody played.
+GUIDE lists the commands in README.md for the invented saves, profile and settings file.
+The tests run them in guide order in a temporary folder that plays the home folder. They compare
+what each command prints with the output README.md shows for it. So every output in the guide is what
+the tools print for the example files, and none comes from a save of a game that somebody played.
 
 When a test here fails after a change to what a tool prints, its message holds the new output.
 Put that into README.md in place of the old one.
@@ -33,6 +32,7 @@ import tld_profile as profile
 import tld_save_apply as apply
 import tld_save_codec as codec
 import tld_save_edit as edit
+import tld_settings as settings
 
 README = Path(__file__).with_name("README.md")
 SHOWN_HOME = "C:\\Users\\you"       # how README.md writes the home folder
@@ -43,6 +43,7 @@ TOOLS: Dict[str, Callable[[Sequence[str]], int]] = {
     "tld_profile.py": profile.main,
     "tld_save_codec.py": codec.main,
     "tld_save_edit.py": edit.main,
+    "tld_settings.py": settings.main,
     "tld_save_apply.py": apply.main,
 }
 # The one output in the guide that no save is behind: tld_game_names.py reads it from the game's own files.
@@ -118,6 +119,12 @@ GUIDE: Tuple[Step, ...] = (
     Step("python tld_save_edit.py feats $donor", ALL),
     Step(f"python tld_save_edit.py set-feats $save --feats freerunner NightWalker {EDITED}", ALL),
     Step(f"python tld_save_edit.py set-feats $save --none {EDITED}", ALL),
+    # The game's settings
+    Step("python tld_settings.py options $settingsFile", ALL),
+    Step("python tld_settings.py keys $settingsFile", ALL),
+    Step("python tld_settings.py keys $settingsFile --by-key", ALL),
+    Step("python tld_settings.py keys $settingsFile --all", NOTHING),
+    Step("python tld_settings.py keys $settingsFile --raw", NOTHING),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
@@ -201,6 +208,7 @@ class GuideExamples(unittest.TestCase):
             "$save": str(temp / "tld-example" / "sandbox1"),
             "$donor": str(temp / "tld-example" / "sandbox2"),
             "$profileFile": str(temp / "tld-example" / "profile_survival.189457"),
+            "$settingsFile": str(temp / "tld-example" / "settings_survival.189457"),
             "$profileBackup": str(cls.home / apply.DEFAULT_BACKUP_FOLDER /
                                   "profile_survival.189457.backup-20310408-112342"),
         }
@@ -309,6 +317,7 @@ class GuideExamples(unittest.TestCase):
                 self.assertEqual(Path(self.variables["$save"]).with_name(name).read_bytes(), saves[name])
         backups = sorted(path.name for path in (self.home / apply.DEFAULT_BACKUP_FOLDER).iterdir())
         self.assertEqual(Path(self.variables["$profileFile"]).read_bytes(), example.example_profile())
+        self.assertEqual(Path(self.variables["$settingsFile"]).read_bytes(), example.example_settings())
         self.assertEqual(backups, ["profile_survival.189457.backup-20310408-112342",
                                    "profile_survival.189457.backup-20310408-112510",
                                    "sandbox1.backup-20260110-101500", "sandbox1.backup-20260110-102000"])

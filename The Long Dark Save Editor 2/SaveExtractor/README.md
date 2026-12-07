@@ -27,13 +27,16 @@ game's own files needs `UnityPy`.
 | `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
+| `tld_settings.py` | Lists the options and key bindings in a survival settings file |
+| `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
+| `test_tld_settings.py` | Tests for the settings listings and binding names |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies edits to a save or survival profile after a checked backup, or restores it |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
 | `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
-| `tld_example_save.py` | Writes two invented saves and a survival profile to try the tools on |
+| `tld_example_save.py` | Writes two invented saves, a survival profile and a settings file |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
-| `test_readme_examples.py` | Checks this guide's output against the invented saves and profile |
+| `test_readme_examples.py` | Checks this guide's output against the four invented files |
 | `ROADMAP.md` | What gets built next, in what order, and where each piece stands |
 
 Run the commands below from this folder. From anywhere else, put this folder's full
@@ -47,7 +50,7 @@ $save = "$env:TEMP\tld-example\sandbox1"
 python tld_save_edit.py items $save
 ```
 
-`tld_example_save.py` writes two invented saves and a profile into a new or empty folder.
+`tld_example_save.py` writes two invented saves, a profile and a settings file into a new or empty folder.
 
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
@@ -56,7 +59,9 @@ Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,466 bytes
 SHA-256:  153a7449ebf655d5897833d2efcd6c3c97c6693acaff86733e113d0c34abf683
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1,045 bytes
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
-The two saves and the profile are invented. No game wrote them, and no game has loaded them.
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,867 bytes
+SHA-256:  36b0bb4e56678fc56b911d44e8094665e0d64158cb414e2fae850bdade9c784d
+The two saves, profile and settings file are invented. No game wrote them, and no game has loaded them.
 ```
 
 - `sandbox1` is a small survival save: a character in a gas station with 24 items, a sprained
@@ -64,13 +69,15 @@ The two saves and the profile are invented. No game wrote them, and no game has 
 - `sandbox2` holds a few other items. It is the second save where an example needs one.
 
 - `profile_survival.189457` holds invented feat progress shared between games.
+- `settings_survival.189457` holds invented options and keyboard and mouse bindings. The game keeps its
+  own settings in a separate folder, as described under [The game's settings](#the-games-settings).
 
 Nothing in these files comes from a game that somebody played. The numbers are invented. The
 items are records from `tld_item_records.jsonl`, which hold an item as it was (its condition,
 fuel, calories) and nothing that belongs to a save. No game wrote these files and no game has
 loaded them. They are for the tools here, so keep them out of the game's save folder.
 
-The outputs for saves and profiles in this guide come from these invented files, so each example
+The outputs for saves, profiles and settings in this guide come from these invented files, so each example
 can be run as it stands. `test_readme_examples.py` runs them all and compares what they print
 with this guide. `items` lists what `sandbox1` carries:
 
@@ -116,7 +123,7 @@ Things to know about the examples:
 - Each edit below writes `sandbox1.edited` into your temp folder, and an edit never writes over
   a file. Delete that file before the next example: `Remove-Item "$env:TEMP\sandbox1.edited"`.
 - The outputs show Windows paths, with `C:\Users\you` as the home folder.
-- `tld_example_save.py` never writes over a file. When it cannot write all three files, it takes
+- `tld_example_save.py` never writes over a file. When it cannot write all four files, it takes
   away what it wrote and says why, so a second run is not refused.
 
 ## Read a save
@@ -1635,6 +1642,150 @@ was still locked except Celestial Navigator. `set-feats` prints a note about it 
 holds a feat. The number of feats allowed at each difficulty is unknown, and so is whether a running game
 uses every feat on a longer list.
 
+## The game's settings
+
+The survival game keeps its settings in `%LOCALAPPDATA%\Hinterland\TheLongDarkNoSync\Survival`.
+The saves and the survival profile live in a different folder. Each build writes a file named
+`settings_survival.` followed by its build number. Choose the file with the highest number for the
+current settings. Story mode uses separate settings files that this reader cannot open.
+
+Start with the invented file. `options` shows its size, UTC time and stored build number, then lists
+each option in file order. The `>` signs lead through records, including the custom graphics settings.
+Numbers keep the spelling in the file. After the options come the binding counts and the five fields
+the game keeps for itself. If a map cannot be read, its count line explains why.
+
+```powershell
+$settingsFile = "$env:TEMP\tld-example\settings_survival.189457"
+python tld_settings.py options $settingsFile
+```
+
+```text
+Settings: settings_survival.189457, 1,867 bytes
+Time: 2031-07-19 14:37 UTC  Build: 189471
+Options
+m_MasterVolume: 0.8300
+m_SoundVolume: 0.675
+m_MusicVolume: 0.24
+m_VoiceVolume: 0.915
+m_GraphicsMode: Windowed
+m_Resolution > width: 1600
+m_Resolution > height: 900
+m_FieldOfView: 77.5
+m_PaperWhite: 169.25
+m_PeakBrightness: 713.0
+m_DoneBrightnessAdjustment: yes
+m_QualityLevelSettingsSerialized > m_CurrentQuality: Custom
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowsEnabled: yes
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowResolution: 2
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TextureDetail: High
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_GrassDensity: 0.6250
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ReflectionQuality: Medium
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_FogEnabled: no
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_DrawDistance: 418.75
+m_VsyncCount: 1
+m_StandaloneFramerateCap: 87
+m_Units: Metric
+m_HudSize: Medium
+m_SubtitlesState: On
+m_Language: English
+m_MouseSensitivityPercentage: 0.4625
+m_ZoomSensitivityPercentage: 0.2750
+m_MouseSmoothing: no
+m_DisableClickHold: yes
+m_AccessibleStruggle: no
+m_AutoWalkEnabled: yes
+Keyboard: 14 bindings
+Mouse: 5 bindings
+Use the keys command to list the bindings.
+Kept by the game
+m_LastValidUtcTicks: 640778350461845367
+m_Version: 12
+m_Changelist: 189471
+m_Dict: (empty record)
+CompressedSizeBytes: 2103
+31 option values listed.
+```
+
+A settings file does not hold every option the game has. In the real files checked, a field is missing
+where its value would be zero, off or the first word of its list. So the game seems to leave an option
+out while it holds its default, and an option that is missing from the listing is no error.
+
+`keys` lists the bound actions by name, with the keyboard and mouse bindings side by side. The action and
+key names come from the game's code. The game's key screen uses different wording for some of them.
+One key can serve several actions because the game uses them in different situations. Unknown actions,
+keys, mouse elements and modifiers appear with their numbers.
+
+```powershell
+python tld_settings.py keys $settingsFile
+```
+
+```text
+Action           | ID | Keyboard    | Mouse
+Crouch           | 9  | LeftControl |
+Down             | 54 | S           |
+Fire             | 45 |             | Left Mouse Button
+Interact         | 6  | E           | Left Mouse Button
+Inventory        | 16 | Tab         |
+Journal          | 83 | J           |
+Left             | 55 | A           |
+Mouse_Horizontal | 2  |             | Mouse Horizontal
+Mouse_Vertical   | 3  |             | Mouse Vertical
+PauseMenu        | 17 | Escape      |
+PickUp           | 12 | E           |
+QuickSave        | 93 | F5          |
+Reload           | 10 | R           |
+Rename           | 78 | R           |
+Right            | 56 | D           |
+Scroll           | 97 |             | Mouse Wheel
+Sprint           | 7  | LeftShift   |
+Up               | 52 | W           |
+On more than one action
+This is normal. The game uses these actions in different situations.
+E: Interact, PickUp
+R: Reload, Rename
+Left Mouse Button: Fire, Interact
+79 known actions have no binding. Use --all to list them.
+```
+
+Use `--by-key` to look up a key, button or axis and see every action it serves. A modifier is part of
+the key combination, as in `Control+K`. A binding can be marked `(off)`, `(inverted)` or `(negative)`
+for a disabled binding, an inverted input or a negative axis contribution. A mouse axis can also use
+only its `(positive half)` or `(negative half)`. In this view the marks follow the affected action.
+
+```powershell
+python tld_settings.py keys $settingsFile --by-key
+```
+
+```text
+Key or mouse element | Actions
+A                    | Left
+D                    | Right
+E                    | Interact, PickUp
+Escape               | PauseMenu
+F5                   | QuickSave
+J                    | Journal
+LeftControl          | Crouch
+LeftShift            | Sprint
+R                    | Reload, Rename
+S                    | Down
+Tab                  | Inventory
+W                    | Up
+Mouse Horizontal     | Mouse_Horizontal
+Mouse Vertical       | Mouse_Vertical
+Mouse Wheel          | Scroll
+Left Mouse Button    | Fire, Interact
+```
+
+`--all` adds every known unbound action to the action listing, with empty keyboard and mouse cells.
+`--raw` shows each map's fields, then each binding's group, position and stored fields in file order.
+It also shows bindings with unreadable IDs, which the other views identify under `Not read`.
+Choose one view per command. All settings commands are read-only.
+
+```powershell
+python tld_settings.py keys $settingsFile --all
+python tld_settings.py keys $settingsFile --raw
+```
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -1998,7 +2149,7 @@ python -m unittest -v
 ```
 
 The tests build their own small saves, so they need no game files. One test file,
-`test_readme_examples.py`, runs the guide's commands on the example saves and profile and
+`test_readme_examples.py`, runs the guide's commands on the example saves, profile and settings file and
 compares what they print with the outputs shown here. To check your real saves as well, point
 `TLD_SAVE_DIR` at their folder first:
 
@@ -2043,6 +2194,8 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
 
 ## Known gaps
 
+- Survival settings support is read-only. The listing uses the action and key names in the game's code.
+  Some names on the game's key screen are worded differently.
 - `region` stays blank for a scene the reader's table does not know, and for a reused
   interior (such as `TrailerC`) that no door of an outdoor zone leads to, in a save that
   has visited more than one region. No save checked so far has either.

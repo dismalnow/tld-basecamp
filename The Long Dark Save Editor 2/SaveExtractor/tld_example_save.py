@@ -3,7 +3,7 @@ r"""Write an invented save folder to try the tools on.
     python tld_example_save.py NEW_FOLDER
 
 NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
-sandbox1 and sandbox2, and a survival profile. The outputs that README.md shows were made with them, so
+sandbox1 and sandbox2, a survival profile and a settings file. README.md uses these files, so
 each example there can be run as it stands, without a save of your own.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented.
@@ -19,6 +19,7 @@ import hashlib
 import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from xml.etree import ElementTree as ET
 
 import tld_save_codec as codec
 import tld_save_edit as edit
@@ -315,6 +316,70 @@ def example_profile() -> bytes:
     return data
 
 
+def _example_map(kind: str, guid: str, buttons: Sequence[Tuple[int, int, int]],
+                 axes: Sequence[Tuple[int, int, int]] = ()) -> str:
+    """Write one compact device map. Each binding gives its action, device element and keyboard code."""
+    namespace = "http://guavaman.com/rewired"
+    root = ET.Element(kind, {
+        "dataVersion": "2", "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+        "xsi:schemaLocation": f"{namespace} http://guavaman.com/schemas/rewired/1.1/{kind}.xsd",
+        "xmlns": namespace,
+    })
+    for field, value in (("sourceMapId", "4"), ("categoryId", "0"), ("layoutId", "1"), ("name", ""),
+                         ("hardwareGuid", guid), ("enabled", "true")):
+        ET.SubElement(root, field).text = value
+    for group, bindings, element_type in (("buttonMaps", buttons, "1"), ("axisMaps", axes, "0")):
+        if not bindings:
+            continue
+        parent = ET.SubElement(root, group)
+        for action, element, key in bindings:
+            binding = ET.SubElement(parent, "ActionElementMap")
+            fields = (("actionCategoryId", "0"), ("actionId", str(action)), ("elementType", element_type),
+                      ("elementIdentifierId", str(element)), ("axisRange", "0"), ("invert", "false"),
+                      ("axisContribution", "0"), ("keyboardKeyCode", str(key)), ("modifierKey1", "0"),
+                      ("modifierKey2", "0"), ("modifierKey3", "0"), ("enabled", "true"))
+            for field, value in fields:
+                ET.SubElement(binding, field).text = value
+    return '<?xml version="1.0" encoding="utf-16"?>' + ET.tostring(root, encoding="unicode",
+                                                                   short_empty_elements=False)
+
+
+def example_settings() -> bytes:
+    """An invented survival settings file with options, shared keys, mouse buttons and axes."""
+    keyboard = _example_map("KeyboardMap", "a1728f04-26c1-4d98-8b23-41d70e526c9a", (
+        (52, 23, 119), (54, 19, 115), (55, 1, 97), (56, 4, 100), (6, 5, 101), (12, 5, 101),
+        (7, 117, 304), (9, 119, 306), (16, 56, 9), (83, 10, 106), (10, 18, 114), (78, 18, 114),
+        (17, 60, 27), (93, 102, 286)))
+    mouse = _example_map("MouseMap", "c43a917e-5806-46d2-b7f9-8c2451a037be", ((6, 3, 0), (45, 3, 0)),
+                         ((2, 0, 0), (3, 1, 0), (97, 2, 0)))
+    quality: Dict[str, JsonValue] = {
+        "m_ShadowsEnabled": True, "m_ShadowResolution": Number("2"), "m_TextureDetail": "High",
+        "m_GrassDensity": Number("0.6250"), "m_ReflectionQuality": "Medium", "m_FogEnabled": False,
+        "m_DrawDistance": Number("418.75"),
+    }
+    slot: Dict[str, JsonValue] = {
+        "m_MasterVolume": Number("0.8300"), "m_SoundVolume": Number("0.675"),
+        "m_MusicVolume": Number("0.24"), "m_VoiceVolume": Number("0.915"), "m_GraphicsMode": "Windowed",
+        "m_Resolution": {"width": Number("1600"), "height": Number("900")}, "m_FieldOfView": Number("77.5"),
+        "m_PaperWhite": Number("169.25"), "m_PeakBrightness": Number("713.0"),
+        "m_DoneBrightnessAdjustment": True,
+        "m_QualityLevelSettingsSerialized": NestedJson({
+            "m_CurrentQuality": "Custom", "m_QualityCustom": quality}),
+        "m_VsyncCount": Number("1"), "m_StandaloneFramerateCap": Number("87"), "m_Units": "Metric",
+        "m_HudSize": "Medium", "m_SubtitlesState": "On", "m_Language": "English",
+        "m_MouseSensitivityPercentage": Number("0.4625"), "m_ZoomSensitivityPercentage": Number("0.2750"),
+        "m_MouseSmoothing": False, "m_RewiredKeyboardMap": [keyboard], "m_RewiredMouseMap": [mouse],
+        "m_DisableClickHold": True, "m_AccessibleStruggle": False, "m_AutoWalkEnabled": True,
+        "m_LastValidUtcTicks": Number("640778350461845367"), "m_Version": Number("12"),
+        "m_Changelist": Number("189471"), "m_Dict": {}, "CompressedSizeBytes": Number("2103"),
+    }
+    data = codec.encode_save(DecodedSave(slot))
+    check = codec.verify_save(data)
+    if not check.identical:
+        raise EditError(f"the example settings file does not pass the exact rebuild check: {check.detail}")
+    return data
+
+
 class LeftBehind(EditError):
     """Writing the example stopped half way, and a file of it could not be taken away again."""
 
@@ -338,7 +403,7 @@ def _take_away(written: Sequence[Path], made_folder: Optional[Path]) -> List[Pat
 
 
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the saves and profile into a folder that is new or empty. Never overwrites anything.
+    """Write the saves, profile and settings into a folder that is new or empty. Never overwrites anything.
 
     When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
@@ -350,6 +415,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
                         "example saves cannot land among saves of your own")
     made = example_saves()
     made[f"profile_survival.{BUILD}"] = example_profile()
+    made[f"settings_survival.{BUILD}"] = example_settings()
     is_new = not folder.exists()
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -382,7 +448,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write two invented survival saves and a survival profile to try the tools on.")
+        description="Write two invented survival saves, a profile and a settings file to try the tools on.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -398,7 +464,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for path, data in written:
         print(f"Written:  {path}, {len(data):,} bytes")
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-    print("The two saves and the profile are invented. No game wrote them, and no game has loaded them.")
+    print("The two saves, profile and settings file are invented. No game wrote them, "
+          "and no game has loaded them.")
     return 0
 
 

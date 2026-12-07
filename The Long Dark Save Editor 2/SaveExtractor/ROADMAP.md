@@ -17,8 +17,8 @@ The rows stand in build order.
 | I | Inventory edits: add an item, remove an item, repair everything, liters, calories, rounds, film in the camera | Built and tested in game |
 | P | Player edits: condition, calories, thirst, fatigue, cold, position, cure afflictions, skills | Built and tested in game, `cure` for all five kinds of affliction it knows. The block is closed. More kinds of affliction come later |
 | Feats | Feats and profile edits | Built and tested in game: the owner loaded an edited profile and a save with an edited list of feats. One command, `set-feat`, still waits for a profile of its own to be loaded. The detail is below |
-| Settings | The settings of the survival game: list and change key bindings and options | Not started. Next in line. In the settings files checked, the codec already rebuilds the file byte for byte |
-| Controller | Controller support | Not started. It comes after Settings. What it covers is not decided. In the files checked, the settings and the profile of the survival game hold no controller option and no controller map |
+| Settings | The settings of the survival game: list and change key bindings and options | Started. Built: the reader, which lists every option and every key binding of a settings file. Next: the edits. The detail is below |
+| Controller | Controller support | Not started. It comes after Settings. What it covers is not decided. The settings class in the game's code has two gamepad options: whether the gamepad is on, and the sensitivity of its camera. No settings file checked holds either one, and none holds a controller map. Why a file can lack an option is under Settings in detail |
 | Trader | The Trader: read his state (trust, contacts, offers, special requests), a report command, and one edit (trust) | Not started. It comes after Controller. Open: whether it gets the edit |
 | U | Front end: a standalone desktop client that follows the design of the C# editor | Not started. It comes after the Trader, on top of the tools that exist by then. Asked for by the owner: switching single feats on and off there |
 | T | Live tracker: where animals, corpses, Tale objects and one-of-a-kind items are as of the last game save, then a watcher that follows new saves | Not started. It comes after the front end |
@@ -69,6 +69,18 @@ The rows stand in build order.
 | Darkwalker | The game keeps its thirteenth feat as a badge. Its console command for unlocking every feat adds `Badge_NowhereToHide2020Badge1` to the profile's unlocked badges, and the profile holds no feat record for it. The tool does not edit badges. An edit for that badge is not planned until the owner asks for it |
 | Feats in the front end | Asked for by the owner: switching single feats on and off in the app. `set-feats` does it for one game, and `set-feat` for the profile. The app has to show that the game unlocks a feat in the profile when it loads a save that lists it. It belongs to block U |
 
+## Settings in detail
+
+| Item | State |
+|---|---|
+| The reader | Built: `options` of `tld_settings.py` lists every field that a settings file holds, in file order, with records and nested documents opened. `keys` lists the bindings of the keyboard map and the mouse map: by action, by key with `--by-key`, with the unbound actions with `--all`, and as stored with `--raw`. The tool has no fixed list of options, so a file of another build is listed as it is. It only reads. Checked on real settings files of several builds: every option and every binding that the tool prints was compared with a separate reading of the same files, and the two agree |
+| The names | The actions, the key codes and the modifier keys carry the numbers and names of the game's own code, v2.60, in `tld_keys.py`. The game's key screen words some actions differently, and the tool does not know those labels yet. The mouse elements are numbered as real files show them, and three of their names were read off the game's key screen |
+| Options a file leaves out | The settings class in the game's code, v2.60, has more fields than a settings file holds. In the real files checked, the fields stand in the order of that class, and a field is missing where its value would be zero, off or the first word of its list. One switch was seen written as off. So the game seems to leave an option out while it holds its default, and the listing shows only what a file holds |
+| Edits | Not started: change one option, and bind one action to a key. Known from the game's code: the kind of each option, and the words that an option with a list accepts. Open before it starts: the range the game accepts for a number, what an edit does with an option that the file leaves out, and the number that a key map stores for a key next to its key code, which real files show for some keys only |
+| Putting an edited settings file in place | Not started: `tld_save_apply.py` does not take a settings file yet. The rule for saves holds here too: the tool writes a new file, `apply` puts it in place after a checked backup, and only the owner runs that |
+| The mods' key settings | Not decided: whether the tools read them, change them, or leave them out |
+| A test in the game | Waits for the edits. The reader changes nothing, so there is nothing of it to test in the game |
+
 ## Review fixes
 
 A review of the edits and of the `apply` command reported ten findings. Each one was checked
@@ -103,7 +115,7 @@ that it can be given to other people.
 | Item | State |
 |---|---|
 | The file of item records | Done: a record in the file holds nothing that belongs to the save it comes from. It holds the item as it was: its condition, the count of a stack, fuel, calories |
-| The guide, `README.md` | Done. Every output that it shows for a save or a profile comes from two invented saves and one invented profile, which `tld_example_save.py` writes, and `test_readme_examples.py` runs the commands of the guide and compares |
+| The guide, `README.md` | Done. Every output that it shows for a save, a profile or a settings file comes from two invented saves, one invented profile and one invented settings file, which `tld_example_save.py` writes, and `test_readme_examples.py` runs the commands of the guide and compares |
 | This file, the comments in the code and the tests | Done: no count taken from real saves, no date of a test, and invented numbers in the tests |
 | The readings from the game | They stay, by their nature: what the game showed for a weight or a volume. They are in two tables of the guide and in the weight test that rebuilds the inventory they were read from |
 

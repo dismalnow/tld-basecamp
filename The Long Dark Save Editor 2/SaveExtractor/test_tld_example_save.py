@@ -3,7 +3,7 @@ r"""Tests for tld_example_save.py.
 Run from this folder:
     python -m unittest test_tld_example_save -v
 
-The example saves are invented, so these tests need no game files. test_readme_examples.py
+The example saves, profile and settings are invented, so these tests need no game files. test_readme_examples.py
 checks what the tools print for them against README.md.
 """
 
@@ -138,8 +138,10 @@ class ExampleSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             written = example.write_example(target)
-            made = {**self.saves, "profile_survival.189457": example.example_profile()}
-            self.assertEqual([path.name for path, _ in written], list(made))
+            self.assertEqual([path.name for path, _ in written],
+                             ["sandbox1", "sandbox2", "profile_survival.189457", "settings_survival.189457"])
+            made = {**self.saves, "profile_survival.189457": example.example_profile(),
+                    "settings_survival.189457": example.example_settings()}
             for path, data in written:
                 self.assertEqual(path.read_bytes(), data)
                 self.assertEqual(data, made[path.name])
@@ -156,19 +158,20 @@ class ExampleSaveTests(unittest.TestCase):
                              f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
             empty = Path(folder, "empty")
             empty.mkdir()
-            self.assertEqual(len(example.write_example(empty)), 3)
+            self.assertEqual(len(example.write_example(empty)), 4)
 
     def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             code, out, err = run_main(str(target))
             lines = out.splitlines()
-            self.assertEqual((code, err, len(lines)), (0, "", 7))
-            made = {**self.saves, "profile_survival.189457": example.example_profile()}
+            self.assertEqual((code, err, len(lines)), (0, "", 9))
+            made = {**self.saves, "profile_survival.189457": example.example_profile(),
+                    "settings_survival.189457": example.example_settings()}
             for index, (name, data) in enumerate(made.items()):
                 self.assertEqual(lines[2 * index], f"Written:  {target / name}, {len(data):,} bytes")
                 self.assertEqual(lines[2 * index + 1], f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-            self.assertEqual(lines[6], "The two saves and the profile are invented. "
+            self.assertEqual(lines[8], "The two saves, profile and settings file are invented. "
                              "No game wrote them, and no game has loaded them.")
             code, out, err = run_main(str(target))
             self.assertEqual((code, out), (1, ""))
@@ -200,6 +203,19 @@ class ExampleSaveTests(unittest.TestCase):
             self.assertFalse(new.exists())
             # So a second run is not refused for a folder that is not empty.
             self.assertEqual([run_main(str(target))[0] for target in (new, empty)], [0, 0])
+
+    def test_failure_writing_settings_takes_away_the_other_three_files(self) -> None:
+        def no_settings(path: Path, mode: str) -> IO[Any]:
+            if path.name == "settings_survival.189457":
+                raise OSError("no space for settings")
+            return open(path, mode)
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "example")
+            with mock.patch.object(example, "open", no_settings, create=True):
+                with self.assertRaisesRegex(EditError, "no space for settings"):
+                    example.write_example(target)
+            self.assertFalse(target.exists())
 
     def test_a_file_that_does_not_read_back_is_taken_away_too(self) -> None:
         read_bytes = Path.read_bytes
