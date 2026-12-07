@@ -67,7 +67,8 @@ MODIFIERS: Dict[int, str] = {
 }
 
 # The element number follows the order of the game's key list, with Space through Escape in the
-# order observed in keyboard maps. Only the pairs in CONFIRMED_KEYS have been seen in game files.
+# order observed in keyboard maps. The game wrote the pairs in CONFIRMED_KEYS by itself: they stand
+# in settings that no edit had touched.
 _ELEMENT_ORDER = (
     "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z Alpha0 Alpha1 Alpha2 Alpha3 Alpha4 Alpha5 "
     "Alpha6 Alpha7 Alpha8 Alpha9 Keypad0 Keypad1 Keypad2 Keypad3 Keypad4 Keypad5 Keypad6 Keypad7 Keypad8 "
@@ -84,3 +85,7 @@ CONFIRMED_KEYS: FrozenSet[str] = frozenset((
     "A C D E F G I J K M Q S W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape UpArrow "
     "DownArrow RightArrow LeftArrow F5 F6 LeftShift LeftControl LeftAlt"
 ).split())
+# An edit wrote the pairs in TESTED_KEYS. The game then showed each key on its key screen, the key did
+# its action, and the game wrote the same pair back. The test does not tell whether the game would
+# have written the same element number by itself.
+TESTED_KEYS: FrozenSet[str] = frozenset(("R", "LeftBracket", "Keypad5"))

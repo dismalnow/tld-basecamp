@@ -19,7 +19,8 @@ from xml.parsers import expat
 
 import tld_options as options
 import tld_save_codec as codec
-from tld_keys import ACTIONS, CONFIRMED_KEYS, ELEMENT_IDS, KEY_CODES, MODIFIERS, MOUSE_ELEMENTS
+from tld_keys import (ACTIONS, CONFIRMED_KEYS, ELEMENT_IDS, KEY_CODES, MODIFIERS, MOUSE_ELEMENTS,
+                      TESTED_KEYS)
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
 from tld_save_edit import Difference, EditError, check_new_file_path, differences, write_new_file
 
@@ -35,7 +36,11 @@ TABLES: Dict[FieldPath, Dict[str, options.Spec]] = {
     (): options.TOP_LEVEL, ("m_Resolution",): options.RESOLUTION,
     (QUALITY,): options.QUALITY, (QUALITY, "m_QualityCustom"): options.CUSTOM_QUALITY,
 }
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-option", "set-key"})
+# Kinds of settings edit that no one has loaded in the game yet. Their output says so. set-option and
+# set-key stood here until the game, v2.60, loaded settings that both had edited. It kept three option
+# values, left out a fourth that the edit had set to its default, and showed and obeyed three new keys.
+# A kind of edit that the tool learns later goes in here until the owner has seen it in the game.
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset()
 
 
 def settings_fields(save: DecodedSave) -> Dict[str, JsonValue]:
@@ -786,7 +791,7 @@ def _change_key(slot: Record, action_name: str, key_name: str) -> Tuple[KeyChang
     if new_code == old_code:
         raise EditError(f"{_action_name(action)} is already on {key}. Nothing to change")
     notes: List[str] = []
-    if key not in CONFIRMED_KEYS:
+    if key not in CONFIRMED_KEYS and key not in TESTED_KEYS:
         notes.append(f"The number of {key} follows the order of the game's key list and is unconfirmed.")
     shared = set()
     for doc in (keyboard.document, *mouse.maps):

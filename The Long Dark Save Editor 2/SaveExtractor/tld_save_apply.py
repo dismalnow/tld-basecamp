@@ -664,8 +664,6 @@ def _print_plan(plan: Plan, command: str) -> None:
                   f"{'settings' if kind == 'settings' else 'the save'} as of {plan.new_saved_at}")
         print("Checked:    the game is not running")
         print(f"Checked:    that file passes the exact rebuild check and is a copy of {plan.live.name}")
-    if kind == "settings":
-        print("Untested:   putting settings in place is not tested in game.")
 
 
 def _run_change(command: str, live: Path, source: Path, backup_dir: Path, dry_run: bool,

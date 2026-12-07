@@ -1711,8 +1711,10 @@ CompressedSizeBytes: 2103
 ```
 
 A settings file does not hold every option the game has. In the real files checked, a field is missing
-where its value would be zero, off or the first word of its list. So the game seems to leave an option
-out while it holds its default, and an option that is missing from the listing is no error.
+where its value would be zero, off or the first word of its list. A test in the game, v2.60, showed it
+for one option: an edit wrote the first word of a list, the game loaded the file, and the settings it
+wrote next left the field out. So the game seems to leave an option out while it holds its default,
+and an option that is missing from the listing is no error.
 
 Use `--all` to see which editable options the file leaves out. After the listing above, it prints
 the following lines. A missing resolution or quality record appears once. Its fields can only be
@@ -1873,7 +1875,6 @@ Settings: settings_survival.189457, 1,870 bytes, passes the exact rebuild check
 Change:   m_HudType: (left out, put in by this edit) -> AlwaysOn
 Checked:  the edited settings rebuild exactly and differ only as shown
 Checked:  the entry table is empty
-Untested: set-option is not tested in game.
 Written:  C:\Users\you\AppData\Local\Temp\option.edited, 1,884 bytes
 SHA-256:  921515398b59b24dea8281cd534da8a5ecbb873086be1d9f3268cff817d5b115
 settings_survival.189457 itself was not changed.
@@ -1893,7 +1894,6 @@ Change:   Journal: J -> Tab
 Tab also serves Inventory. One key on several actions is normal in the game's own layout.
 Checked:  the edited settings rebuild exactly and differ only as shown
 Checked:  the entry table is empty
-Untested: set-key is not tested in game.
 Written:  C:\Users\you\AppData\Local\Temp\key.edited, 1,861 bytes
 SHA-256:  c219683348cb725c5169c2cc1bbd74b44124d3aca788eb216b271dd31557eef1
 settings_survival.189457 itself was not changed.
@@ -1903,11 +1903,20 @@ Settings written by the game have confirmed both numbers for the following keys.
 
 `A C D E F G I J K M Q S W X Y Z`, `Alpha1 Alpha2 Alpha3 Alpha4`, `Space Tab Return Escape`,
 `UpArrow DownArrow RightArrow LeftArrow`, `F5 F6` and `LeftShift LeftControl LeftAlt`.
-For every other selectable key, the element number follows the order of the game's key list and is
-unconfirmed. The edit prints a note when you choose one. If such a number is wrong, the game may
+Three more keys were tested in the game, v2.60, after an edit had written them: `R`, `LeftBracket` and
+`Keypad5`. For every other selectable key, the element number follows the order of the game's key list
+and is unconfirmed. The edit prints a note when you choose one. If such a number is wrong, the game may
 show another key for the action, or none, so look at the key screen of the game after such an edit.
-Both `set-option` and `set-key` are **not tested in game**. Each checks the edited copy before
-writing it to a fresh output path.
+
+`set-option` and `set-key` have been tested in the game, v2.60. Four options and three keyboard bindings
+were edited one after another, `tld_save_apply.py` put the last file in place, and the game loaded it.
+The options were one of each kind that `set-option` changes. The settings that the game wrote next kept
+the new decimal number, the new whole number and a switch that the edit had put in. They left out the
+fourth option, which the edit had set to the first word of its list. The bindings went to a letter, a
+bracket and a key of the number pad. The game's key screen showed the three new keys, and each key did
+its action. The game wrote both numbers of each key back as the edit had written them. That does not
+confirm the second number, because the game may hand back the number it was given. Each command checks
+the edited copy before writing it to a fresh output path.
 
 ## Put an edited save in place, or put a backup back
 
@@ -2131,7 +2140,6 @@ Changes:    1 value differs
 Checked:    the game is not running
 Checked:    both files pass the exact rebuild check
 Checked:    only editable options and keyboard bindings differ from the live settings
-Untested:   putting settings in place is not tested in game.
 Would copy: C:\Users\you\TLD-save-backups\settings_survival.189457.backup-20320415-091500
 Dry run:    nothing was changed. settings_survival.189457 would be written from the checked file.
 ```
@@ -2163,8 +2171,12 @@ the live file, then read the replacement back. A dry run performs the checks and
 As with a profile, `apply` checks the newest usable backup in the chosen folder for an edit it would undo.
 It checks each option and each action, including separate bindings in one map. A newer game time or
 another difference outside those edits makes that backup unsuitable. To allow an undo named in the
-preview, add `--allow-undo`. Putting settings in place is **not tested in game**. No game has loaded
-a settings file put in place this way.
+preview, add `--allow-undo`.
+
+Putting settings in place has been tested in the game, v2.60. `apply` made its backup and put an edited
+settings file in place in the game's own folder, and the game loaded that file. `restore` then put the
+backup back. It first made a backup of the settings as the game had left them, and afterwards the live
+file was the same as before the test, byte for byte.
 
 ### Several edits, then one apply
 

@@ -67,7 +67,7 @@ class ApplySettingsTests(unittest.TestCase):
         self.assertEqual(before, self.contents())
         self.assertIn("Dry run:", out)
         self.assertIn(STAMP, out)
-        self.assertIn("not tested in game", out.lower())
+        self.assertNotIn("Untested", out)
         return out
 
     def refuse(self, cmd: str, source: Path, *words: str) -> str:
@@ -119,6 +119,8 @@ class ApplySettingsTests(unittest.TestCase):
         self.preview()
         code, out = self.command("apply", "--from", str(self.edited))
         self.assertEqual(code, 0, out)
+        # The game loaded settings that apply had put in place, so neither command carries a warning.
+        self.assertNotIn("Untested", out)
         backups = apply.list_backups(NAME, self.backups)
         self.assertEqual(len(backups), 1)
         backup = backups[0].path
@@ -134,9 +136,11 @@ class ApplySettingsTests(unittest.TestCase):
         before = self.contents()
         code, out = self.command("restore", "--from", str(backup), "--dry-run")
         self.assertEqual(code, 0, out)
+        self.assertNotIn("Untested", out)
         self.assertEqual(self.contents(), before)
         code, out = self.command("restore", "--from", str(backup))
         self.assertEqual(code, 0, out)
+        self.assertNotIn("Untested", out)
         self.assertEqual(self.live.read_bytes(), self.original)
         self.assertEqual([b.path.read_bytes() for b in apply.list_backups(NAME, self.backups)],
                          [self.edited.read_bytes(), self.original])

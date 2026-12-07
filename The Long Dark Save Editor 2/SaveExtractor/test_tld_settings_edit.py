@@ -103,6 +103,7 @@ LEVELS = ("Low Medium High Ultra Fancy XboxOne PS4 Switch SwitchBoost Custom Xbo
           "XboxSeries PS5 XboxSeriesS")
 CONFIRMED = ("A C D E F G I J K M Q S W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape "
              "UpArrow DownArrow RightArrow LeftArrow F5 F6 LeftShift LeftControl LeftAlt").split()
+TESTED = ("R", "LeftBracket", "Keypad5")
 CUSTOM_PATH = QUALITY + " > m_QualityCustom"
 
 
@@ -158,7 +159,7 @@ class SettingsTables(unittest.TestCase):
                                 "document": NestedJson, "record": dict}
                         self.assertIsInstance(value, kind[spec])
 
-    def test_all_keyboard_numbers_and_the_confirmed_keys(self) -> None:
+    def test_all_keyboard_numbers_and_the_confirmed_and_tested_keys(self) -> None:
         ordered = [chr(code) for code in range(65, 91)]
         ordered += [f"{prefix}{i}" for prefix in ("Alpha", "Keypad") for i in range(10)]
         ordered += ("KeypadPeriod KeypadDivide KeypadMultiply KeypadMinus KeypadPlus KeypadEnter KeypadEquals "
@@ -174,6 +175,10 @@ class SettingsTables(unittest.TestCase):
         self.assertEqual(keys.ELEMENT_IDS, {name: i for i, name in enumerate(ordered, 1)})
         self.assertEqual(set(ordered), set(keys.KEY_CODES.values()) - {"None"})
         self.assertEqual(keys.CONFIRMED_KEYS, set(CONFIRMED))
+        # The game took these three from an edit. It wrote none of them by itself, so they stand apart.
+        self.assertEqual(keys.TESTED_KEYS, set(TESTED))
+        self.assertLessEqual(keys.TESTED_KEYS, set(ordered))
+        self.assertFalse(keys.TESTED_KEYS & keys.CONFIRMED_KEYS)
 
     def test_settings_file_name(self) -> None:
         for name in (NAME, "settings_survival.0", "settings_survival.000273"):
@@ -209,9 +214,8 @@ class SettingsEdits(unittest.TestCase):
         check = codec.verify_save(self.output.read_bytes())
         self.assertTrue(check.identical, check.detail)
         self.assertEqual(check.entries, 0)
-        self.assertIn("not tested in game", out.lower())
-        self.assertLess(out.index("Checked:"), out.index("Untested:"))
-        self.assertLess(out.index("Untested:"), out.index("Written:"))
+        self.assertNotIn("Untested", out)
+        self.assertLess(out.index("Checked:"), out.index("Written:"))
         return out
 
     def refused(self, command: str, args: Sequence[str], *words: str) -> None:
@@ -395,6 +399,25 @@ class SettingsEdits(unittest.TestCase):
             self.refused(cmd, args, "settings.edited")
             self.output = standard
 
+    def test_both_edits_are_tested_in_the_game_and_a_waiting_kind_still_gets_its_line(self) -> None:
+        # The game loaded settings that both commands had edited, so neither carries a warning. A kind
+        # of edit that waits for the game gets its line after the checks and before the file.
+        self.assertEqual(settings.NOT_TESTED_IN_GAME, frozenset())
+        for command, args in (("set-option", ("--option", "m_HudType", "--to", "AlwaysOn")),
+                              ("set-key", ("--action", "Journal", "--key", "Tab"))):
+            with self.subTest(command=command):
+                plain = self.edit(args[1], args[3], command).splitlines()
+                self.output.unlink()
+                with mock.patch.object(settings, "NOT_TESTED_IN_GAME", frozenset({command})):
+                    code, out = self.call(command, *args, "--out", str(self.output))
+                self.assertEqual(code, 0, out)
+                self.output.unlink()
+                warned = out.splitlines()
+                at = warned.index(f"Untested: {command} is not tested in game.")
+                self.assertTrue(warned[at - 1].startswith("Checked:"))
+                self.assertTrue(warned[at + 1].startswith("Written:"))
+                self.assertEqual(warned[:at] + warned[at + 1:], plain)
+
     def test_key_pair_and_text_preservation(self) -> None:
         before = codec.decode_save(self.original)
         # Keep a comment resembling a binding, non-ASCII text, spacing, and two bindings on the old key.
@@ -404,11 +427,15 @@ class SettingsEdits(unittest.TestCase):
                             "<actionId>6</actionId>", 1)
         before.slot[KEYBOARD] = [text]
         self.source.write_bytes(codec.encode_save(before))
-        for key, code, element, confirmed in (("tAb", "9", "56", True), ("F12", "293", "109", False)):
+        # Only a key that the game has neither written by itself nor taken from an edit gets the note.
+        for key, code, element, note in (("tAb", "9", "56", False), ("F12", "293", "109", True),
+                                         ("r", "114", "18", False), ("leftBRACKET", "91", "82", False),
+                                         ("KeyPad5", "261", "42", False)):
+            name = keys.KEY_CODES[int(code)]
             with self.subTest(key=key):
                 out = self.edit("iNteRact", key, "set-key")
-                self.assertEqual("unconfirmed" in out.lower(), not confirmed)
-                if confirmed:
+                self.assertEqual("unconfirmed" in out.lower(), note)
+                if name == "Tab":
                     self.assertIn("Inventory", out)
                     self.assertIn("normal", out)
                 after = codec.decode_save(self.output.read_bytes())
@@ -418,7 +445,7 @@ class SettingsEdits(unittest.TestCase):
                 found = list(differences(before.slot, after.slot))
                 self.assertEqual([row[0] for row in found], [KEYBOARD + "[0]"])
                 listing = self.call("keys", path=self.output)[1]
-                self.assertRegex(listing, rf"Interact\s+\| 6\s+\| {key.title()}\s+\| Left Mouse Button")
+                self.assertRegex(listing, rf"Interact\s+\| 6\s+\| {name}\s+\| Left Mouse Button")
                 self.output.unlink()
 
     def test_key_names_and_binding_refusals(self) -> None:
