@@ -442,7 +442,7 @@ def _integer(text: str) -> Optional[int]:
     return None
 
 
-def _natural(text: str) -> Tuple[Tuple[int, str], ...]:
+def natural_order(text: str) -> Tuple[Tuple[int, str], ...]:
     """Sort digit runs by their length and digits, so F2 comes before F10."""
     parts = re.split(r"([0-9]+)", text.casefold())
     return tuple((len(part) if index % 2 else 0, part) for index, part in enumerate(parts))
@@ -463,7 +463,7 @@ class Control:
         return "+".join((*self.modifiers, base))
 
     def order(self) -> Tuple[bool, bool, int, Tuple[Tuple[int, str], ...]]:
-        name = _natural(self.name)
+        name = natural_order(self.name)
         if self.mouse:
             return True, self.code not in MOUSE_ELEMENTS, self.code, name
         known = self.code in KEY_CODES
@@ -516,26 +516,35 @@ def _action_order(number: int) -> Tuple[bool, str, int]:
     return number not in ACTIONS, ACTIONS.get(number, "").casefold(), number
 
 
-def _table(header: Tuple[str, ...], rows: Sequence[Tuple[str, ...]]) -> List[str]:
+def format_table(header: Tuple[str, ...], rows: Sequence[Tuple[str, ...]]) -> List[str]:
     all_rows = [header, *rows]
     widths = [max(len(cell) for cell in column) for column in zip(*all_rows)]
     return [" | ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in all_rows]
 
 
-def _key_rows(bindings: Sequence[Binding], by_key: bool, show_all: bool) -> List[str]:
+def _by_control(bindings: Sequence[Binding]) -> Dict[Control, List[Binding]]:
     by_control: DefaultDict[Control, List[Binding]] = defaultdict(list)
-    by_action: DefaultDict[int, List[Binding]] = defaultdict(list)
     for binding in bindings:
         by_control[binding.control].append(binding)
-        by_action[binding.action].append(binding)
-    controls = sorted(by_control, key=Control.order)
-    if by_key:
-        pairs = []
-        for key in controls:
-            held = sorted(by_control[key], key=lambda binding: _action_order(binding.action))
-            pairs.append((key.name, ", ".join(_action_name(b.action) + b.marks for b in held)))
-        return _table(("Key or mouse element", "Actions"), pairs)
+    return by_control
 
+
+def controls_by_key(bindings: Sequence[Binding]) -> Iterator[Tuple[Control, str]]:
+    """Yield each control and its actions with their marks, in the order shown by keys --by-key."""
+    groups = _by_control(bindings)
+    for control in sorted(groups, key=Control.order):
+        held = sorted(groups[control], key=lambda binding: _action_order(binding.action))
+        yield control, ", ".join(_action_name(b.action) + b.marks for b in held)
+
+
+def _key_rows(bindings: Sequence[Binding], by_key: bool, show_all: bool) -> List[str]:
+    if by_key:
+        pairs = [(key.name, actions) for key, actions in controls_by_key(bindings)]
+        return format_table(("Key or mouse element", "Actions"), pairs)
+
+    by_action: DefaultDict[int, List[Binding]] = defaultdict(list)
+    for binding in bindings:
+        by_action[binding.action].append(binding)
     unbound = ACTIONS.keys() - by_action.keys()
     actions = set(by_action)
     if show_all:
@@ -546,9 +555,10 @@ def _key_rows(bindings: Sequence[Binding], by_key: bool, show_all: bool) -> List
         keyboard = ", ".join(b.control.name + b.marks for b in held if not b.control.mouse)
         mouse = ", ".join(b.control.name + b.marks for b in held if b.control.mouse)
         rows.append((_action_name(action), str(action), keyboard, mouse))
-    lines = _table(("Action", "ID", "Keyboard", "Mouse"), rows)
+    lines = format_table(("Action", "ID", "Keyboard", "Mouse"), rows)
     shared: List[str] = []
-    for key in controls:
+    by_control = _by_control(bindings)
+    for key in sorted(by_control, key=Control.order):
         uses = {b.action for b in by_control[key]}
         if len(uses) > 1:
             names = ", ".join(_action_name(a) for a in sorted(uses, key=_action_order))
@@ -584,7 +594,17 @@ def _raw(document: DeviceMap) -> Iterator[str]:
         yield f"  {group} {index}: " + "  ".join(_xml_field(child) for child in row)
 
 
-def _keys(maps: Sequence[MapList], raw: bool, by_key: bool, show_all: bool) -> List[str]:
+def _settings_maps(data: bytes) -> Tuple[Record, Tuple[MapList, MapList]]:
+    try:
+        save = codec.decode_save(data)
+    except codec.SaveFormatError as error:
+        raise EditError(f"this file cannot be decoded as survival settings: {error}. "
+                        "This tool does not read the story game's settings") from error
+    slot = settings_fields(save)
+    return slot, (_read_maps(slot, KEYBOARD, "Keyboard"), _read_maps(slot, MOUSE, "Mouse"))
+
+
+def _checked_maps(maps: Sequence[MapList]) -> Tuple[List[DeviceMap], List[str]]:
     documents: List[DeviceMap] = []
     notes: List[str] = []
     for device in maps:
@@ -592,8 +612,13 @@ def _keys(maps: Sequence[MapList], raw: bool, by_key: bool, show_all: bool) -> L
             raise EditError(" ".join(device.errors))
         documents.extend(device.maps)
         notes.extend(device.notes)
-    if raw:
-        return [line for doc in documents for line in _raw(doc)] + notes
+    return documents, notes
+
+
+def read_key_bindings(data: bytes) -> Tuple[List[Binding], List[str]]:
+    """Read settings as the keys command does, including its unread binding lines and map notes."""
+    _, maps = _settings_maps(data)
+    documents, notes = _checked_maps(maps)
     bindings: List[Binding] = []
     unread: List[str] = []
     for doc in documents:
@@ -602,10 +627,7 @@ def _keys(maps: Sequence[MapList], raw: bool, by_key: bool, show_all: bool) -> L
                 bindings.append(_binding(row, doc.mouse))
             except EditError as error:
                 unread.append(f"{doc.label}, binding {index}: {error}")
-    lines = _key_rows(bindings, by_key, show_all)
-    if unread:
-        lines.extend(("Not read", *unread))
-    return lines + notes
+    return bindings, (["Not read", *unread] if unread else []) + notes
 
 
 KEY_FIELDS = ("keyboardKeyCode", "elementIdentifierId")
@@ -957,18 +979,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             lines.extend((f"Written:  {args.out}, {len(edited):,} bytes",
                           f"SHA-256:  {hashlib.sha256(edited).hexdigest()}",
                           f"{args.settings.name} itself was not changed."))
+        elif args.command == "keys" and not args.raw:
+            bindings, notes = read_key_bindings(data)
+            lines = _key_rows(bindings, args.by_key, args.all) + notes
         else:
-            try:
-                save = codec.decode_save(data)
-            except codec.SaveFormatError as error:
-                raise EditError(f"this file cannot be decoded as survival settings: {error}. "
-                                "This tool does not read the story game's settings") from error
-            slot = settings_fields(save)
-            maps = (_read_maps(slot, KEYBOARD, "Keyboard"), _read_maps(slot, MOUSE, "Mouse"))
+            slot, maps = _settings_maps(data)
             if args.command == "options":
                 lines = _options(args.settings.name, len(data), slot, maps, args.all)
             else:
-                lines = _keys(maps, args.raw, args.by_key, args.all)
+                documents, notes = _checked_maps(maps)
+                lines = [line for doc in documents for line in _raw(doc)] + notes
     except (EditError, codec.SaveFormatError) as error:
         print(f"Refused: {error}", file=sys.stderr)
         if editing:

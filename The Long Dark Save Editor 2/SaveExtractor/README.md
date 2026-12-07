@@ -28,18 +28,20 @@ game's own files needs `UnityPy`.
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
 | `tld_settings.py` | Lists survival options and bindings, and writes a copy with one option or key changed |
+| `tld_mod_keys.py` | Lists mod keys, shared settings and matches with the game's keyboard and mouse |
 | `tld_options.py` | Fields, kinds and word choices for survival options and custom graphics settings |
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
+| `test_tld_mod_keys.py` | Tests for mod key listings, DLL names and matches with game bindings |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies or restores a save, survival profile or settings file after a checked backup |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
 | `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
 | `test_tld_apply_settings.py` | Tests for applying and restoring survival settings |
-| `tld_example_save.py` | Writes two invented saves, a survival profile and a settings file |
+| `tld_example_save.py` | Writes two invented saves, a survival profile, a settings file and a game folder |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
-| `test_readme_examples.py` | Checks this guide's output against the four invented files |
+| `test_readme_examples.py` | Checks this guide's output against the invented files |
 | `ROADMAP.md` | What gets built next, in what order, and where each piece stands |
 
 Run the commands below from this folder. From anywhere else, put this folder's full
@@ -53,7 +55,8 @@ $save = "$env:TEMP\tld-example\sandbox1"
 python tld_save_edit.py items $save
 ```
 
-`tld_example_save.py` writes two invented saves, a profile and a settings file into a new or empty folder.
+`tld_example_save.py` writes two invented saves, a profile, a settings file and a game folder into a
+new or empty folder.
 
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
@@ -64,7 +67,8 @@ Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,870 bytes
 SHA-256:  fdb1e19cada1f405b6ba78fd63e6f8bde18103dc9b597801520044f3a4b24143
-The two saves, profile and settings file are invented. No game wrote them, and no game has loaded them.
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\TheLongDark, a game folder with 11 invented files
+The two saves, profile, settings file and game folder are invented. No game wrote them, and no game has loaded them.
 ```
 
 - `sandbox1` is a small survival save: a character in a gas station with 24 items, a sprained
@@ -74,13 +78,15 @@ The two saves, profile and settings file are invented. No game wrote them, and n
 - `profile_survival.189457` holds invented feat progress shared between games.
 - `settings_survival.189457` holds invented options and keyboard and mouse bindings. The game keeps its
   own settings in a separate folder, as described under [The game's settings](#the-games-settings).
+- `TheLongDark` is an invented game folder. Its `Mods` folder holds five JSON settings files and five
+  empty files that stand in for mod DLLs. `UserData` holds the item lists for HotkeyMod's keys.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented. The
 items are records from `tld_item_records.jsonl`, which hold an item as it was (its condition,
 fuel, calories) and nothing that belongs to a save. No game wrote these files and no game has
 loaded them. They are for the tools here, so keep them out of the game's save folder.
 
-The outputs for saves, profiles and settings in this guide come from these invented files, so each example
+The outputs for saves, profiles, settings and mod keys come from these invented files, so each example
 can be run as it stands. `test_readme_examples.py` runs them all and compares what they print
 with this guide. `items` lists what `sandbox1` carries:
 
@@ -126,8 +132,8 @@ Things to know about the examples:
 - Each edit below writes `sandbox1.edited` into your temp folder, and an edit never writes over
   a file. Delete that file before the next example: `Remove-Item "$env:TEMP\sandbox1.edited"`.
 - The outputs show Windows paths, with `C:\Users\you` as the home folder.
-- `tld_example_save.py` never writes over a file. When it cannot write all four files, it takes
-  away what it wrote and says why, so a second run is not refused.
+- `tld_example_save.py` never writes over a file. When it cannot write all of its files, it takes away
+  what it wrote and the folders it made, so a second run can use the same path.
 
 ## Read a save
 
@@ -1918,6 +1924,103 @@ its action. The game wrote both numbers of each key back as the edit had written
 confirm the second number, because the game may hand back the number it was given. Each command checks
 the edited copy before writing it to a fresh output path.
 
+## The mods' keys
+
+In the Steam library, right-click The Long Dark, then choose **Manage** and **Browse local files**. Give
+`tld_mod_keys.py keys` the folder Steam opens. MelonLoader makes `Mods` inside it. The command only reads
+files.
+
+ModSettings stores each mod's settings in a JSON file at the top of `Mods`. The listing reads every
+`.json` file there, including names like `.JSON`. A text value counts whenever it matches a Unity key
+name exactly, whatever the field is called. For nested settings, `record > field` names a field and
+`list[2]` names the third entry in a list. `None` leaves a key unbound. HotkeyMod uses a separate file,
+`UserData\tld_hotkeys.json`. Each key there names a list of items. The table shows how many it holds.
+
+To list the invented mods' keys and see which settings share one, run
+
+```powershell
+python tld_mod_keys.py keys "$env:TEMP\tld-example\TheLongDark"
+```
+
+```text
+Settings files: 5 in Mods, and tld_hotkeys.json in UserData.
+Mod                  | Setting            | Key             | DLL
+CampLantern          | lightKey           | L               | CampLantern.dll
+CampLantern          | aimButton          | Mouse0          | CampLantern.dll
+HotkeyMod            | hotkey for 2 items | F1              | HotkeyMod.dll
+HotkeyMod            | hotkey for 1 item  | F2              | HotkeyMod.dll
+QuickHands           | bulkKey            | LeftShift       | QuickHands.dll
+QuickHands           | dropKey            | Q               | QuickHands.dll
+QuickHands           | backButton         | Mouse4          | QuickHands.dll
+QuickHandsContainers | openAllKey         | Q               | none of this name
+Snapshot Saver       | saveKey            | F5              | Snapshot.Saver.dll
+Snapshot Saver       | loadKey            | F9              | Snapshot.Saver.dll
+Snapshot Saver       | padSaveButton      | JoystickButton3 | Snapshot.Saver.dll
+TrailMarker          | markKey            | L               | TrailMarker.dllBAK, turned off
+TrailMarker          | eraseKey           | Q               | TrailMarker.dllBAK, turned off
+On more than one setting
+Q: QuickHands dropKey, QuickHandsContainers openAllKey
+Use --settings SETTINGS to compare the keys with a settings file of the game.
+2 settings of a mod that is turned off are listed, and no check counts them.
+Keys that a mod sets in its own code are not shown. No settings file holds them.
+```
+
+The DLL column compares file names by their letters and digits, ignoring case and punctuation. A name
+ending in `.dll` takes precedence. If several match, the first in natural name order is shown. A name
+with a suffix after `.dll` marks the mod as turned off. Its settings appear in the table and are skipped
+by both checks. `none of this name` still counts because a mod can use a different name for its DLL.
+A matching DLL can also fail to load. Its name alone cannot tell whether the mod ran.
+
+The shared-key list includes two settings of the same mod. It counts `LeftApple` and `LeftMeta` as
+`LeftCommand`, and their right-hand equivalents as `RightCommand`. The table keeps the original spellings.
+
+Give `--settings` the survival settings file from the preceding section to compare with the game's
+keyboard and mouse. A key used with a modifier still counts. The game controls and their action marks
+appear as they do in `tld_settings.py keys --by-key`.
+
+```powershell
+python tld_mod_keys.py keys "$env:TEMP\tld-example\TheLongDark" --settings $settingsFile
+```
+
+```text
+Settings files: 5 in Mods, and tld_hotkeys.json in UserData.
+Mod                  | Setting            | Key             | DLL
+CampLantern          | lightKey           | L               | CampLantern.dll
+CampLantern          | aimButton          | Mouse0          | CampLantern.dll
+HotkeyMod            | hotkey for 2 items | F1              | HotkeyMod.dll
+HotkeyMod            | hotkey for 1 item  | F2              | HotkeyMod.dll
+QuickHands           | bulkKey            | LeftShift       | QuickHands.dll
+QuickHands           | dropKey            | Q               | QuickHands.dll
+QuickHands           | backButton         | Mouse4          | QuickHands.dll
+QuickHandsContainers | openAllKey         | Q               | none of this name
+Snapshot Saver       | saveKey            | F5              | Snapshot.Saver.dll
+Snapshot Saver       | loadKey            | F9              | Snapshot.Saver.dll
+Snapshot Saver       | padSaveButton      | JoystickButton3 | Snapshot.Saver.dll
+TrailMarker          | markKey            | L               | TrailMarker.dllBAK, turned off
+TrailMarker          | eraseKey           | Q               | TrailMarker.dllBAK, turned off
+On more than one setting
+Q: QuickHands dropKey, QuickHandsContainers openAllKey
+Also on a key or button of the game
+F5: Snapshot Saver saveKey; the game: F5 for QuickSave
+LeftShift: QuickHands bulkKey; the game: LeftShift for Sprint
+Mouse0: CampLantern aimButton; the game: Left Mouse Button for Fire, Interact
+2 settings of a mod that is turned off are listed, and no check counts them.
+1 key is a button of a game pad. A settings file holds no pad map, so it is not compared with the game.
+Keys that a mod sets in its own code are not shown. No settings file holds them.
+```
+
+The closing lines count settings skipped because their mod is turned off. When a counted setting uses a
+game pad button, `Mouse5` or `Mouse6`, a separate line counts the distinct buttons of that kind. A
+survival settings file has no game pad map or elements for those two mouse buttons. The comparison pairs
+`Mouse0` through `Mouse4` with the left, right, middle, fourth and fifth buttons. That pairing follows
+the two sets of names and has yet to be tested in the game.
+
+After the comparison, the same notes as in `tld_settings.py keys` identify unread game bindings and
+disabled maps. For mod settings, `Not read` gives the file or field and the reason. Other readable settings
+still take part in both checks. Keys set in mod code, in `MelonPreferences.cfg`, or in files in
+folders inside `Mods` are outside the listing. A weather stage named `Clear` looks just like the key
+`Clear`. A different spelling such as `f5` is skipped.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -2341,8 +2444,8 @@ python -m unittest -v
 ```
 
 The tests build their own small saves, so they need no game files. One test file,
-`test_readme_examples.py`, runs the guide's commands on the example saves, profile and settings file and
-compares what they print with the outputs shown here. To check your real saves as well, point
+`test_readme_examples.py`, runs the guide's commands on the example saves, profile, settings file and
+game folder and compares what they print with the outputs shown here. To check your real saves as well, point
 `TLD_SAVE_DIR` at their folder first:
 
 ```powershell
@@ -2386,6 +2489,10 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
 
 ## Known gaps
 
+- The mod key listing skips keys set in code, `MelonPreferences.cfg` and files below the top of `Mods`.
+  A value such as the weather stage `Clear` can look like a key. A key spelled in another case is skipped.
+  A matching DLL can fail to load. The mouse button pairing has not been tried in the game. `Mouse5`,
+  `Mouse6` and game pad buttons have no matching elements in the survival settings file.
 - Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
   They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
   with a modifier key. The listing uses the action and key names in the game's code.

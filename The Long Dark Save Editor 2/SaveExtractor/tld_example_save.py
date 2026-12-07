@@ -1,9 +1,9 @@
-r"""Write an invented save folder to try the tools on.
+r"""Write invented saves, a profile, settings and a game folder to try the tools on.
 
     python tld_example_save.py NEW_FOLDER
 
 NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
-sandbox1 and sandbox2, a survival profile and a settings file. README.md uses these files, so
+sandbox1 and sandbox2, a survival profile, a settings file and a game folder. README.md uses these files, so
 each example there can be run as it stands, without a save of your own.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented.
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -29,6 +30,7 @@ from tld_save_edit import EditError
 
 BUILD = "189457"        # the game build that wrote the item records
 ITEM_VERSION = "5"      # the version number those records carry
+GAME_FOLDER = "TheLongDark"
 Place = Tuple[str, str, str]
 Turn = Tuple[str, str, str, str]
 
@@ -380,30 +382,80 @@ def example_settings() -> bytes:
     return data
 
 
+def _mod_settings(fields: Dict[str, object]) -> bytes:
+    return json.dumps(fields, indent="\t").encode("utf-8-sig")
+
+
+def _game_files() -> Dict[str, bytes]:
+    """Invented mod settings in file order. The empty DLLs stand in for file names only."""
+    hotkeys = {"F1": ["GEAR_Rifle", "GEAR_Revolver"], "F2": ["GEAR_FlareA"]}
+    return {
+        "Mods/CampLantern.dll": b"",
+        "Mods/CampLantern.json": _mod_settings({"enabled": True, "lightKey": "L", "aimButton": "Mouse0",
+                                                "warmth": 0.75, "style": "Amber"}),
+        "Mods/HotkeyMod.dll": b"",
+        "Mods/QuickHands.dll": b"",
+        "Mods/QuickHands.json": _mod_settings({"bulkKey": "LeftShift", "dropKey": "Q", "backButton": "Mouse4",
+                                               "spareKey": "None", "fastTake": True}),
+        "Mods/QuickHandsContainers.json": _mod_settings({"openAllKey": "Q", "sortBy": "Weight"}),
+        "Mods/Snapshot Saver.json": _mod_settings({"saveKey": "F5", "loadKey": "F9",
+                                                   "padSaveButton": "JoystickButton3", "keepBackups": 10}),
+        "Mods/Snapshot.Saver.dll": b"",
+        "Mods/TrailMarker.dllBAK": b"",
+        "Mods/TrailMarker.json": _mod_settings({"markKey": "L", "eraseKey": "Q"}),
+        "UserData/tld_hotkeys.json": json.dumps(hotkeys, indent=2).replace("\n", "\r\n").encode("utf-8"),
+    }
+
+
 class LeftBehind(EditError):
     """Writing the example stopped half way, and a file of it could not be taken away again."""
 
 
-def _take_away(written: Sequence[Path], made_folder: Optional[Path]) -> List[Path]:
-    """Delete the files that a stopped run wrote, and its folder when the run made it. Returns what stayed."""
+def _take_away(written: Sequence[Tuple[Path, bytes]], made_folders: Sequence[Path]) -> List[Path]:
+    """Remove only files and folders created by this run, starting with their contents."""
     stayed: List[Path] = []
-    for path in written:
+    for path, _ in written:
         try:
             path.unlink()
         except FileNotFoundError:
             pass
         except OSError:
             stayed.append(path)
-    if made_folder is not None and not stayed:
+    for folder in reversed(made_folders):
         try:
-            made_folder.rmdir()
+            folder.rmdir()
+        except FileNotFoundError:
+            pass
         except OSError:
-            pass    # an empty folder does not stand in the way of a second run
+            if not any(folder in path.parents for path in stayed):
+                stayed.append(folder)
     return stayed
 
 
+def _make_folder(path: Path, made_folders: List[Path]) -> None:
+    try:
+        path.mkdir()
+    except OSError as error:
+        raise EditError(f"could not create the folder {path}: {error}") from error
+    made_folders.append(path)
+
+
+def _write_files(folder: Path, files: Dict[str, bytes], written: List[Tuple[Path, bytes]]) -> None:
+    for name, data in files.items():
+        path = folder / name
+        try:
+            with open(path, "xb") as handle:
+                written.append((path, data))
+                handle.write(data)
+            read_back = path.read_bytes()
+        except OSError as error:
+            raise EditError(f"could not write {path}: {error}") from error
+        if read_back != data:
+            raise EditError(f"{path} did not read back as written")
+
+
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the saves, profile and settings into a folder that is new or empty. Never overwrites anything.
+    """Write the saves, profile, settings and game folder into a new or empty folder.
 
     When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
@@ -416,39 +468,38 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
     made = example_saves()
     made[f"profile_survival.{BUILD}"] = example_profile()
     made[f"settings_survival.{BUILD}"] = example_settings()
-    is_new = not folder.exists()
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-    except OSError as error:
-        raise EditError(f"could not create the folder {folder}: {error}") from error
+    game = folder / GAME_FOLDER
+    game_files = _game_files()
+    missing: List[Path] = []
+    for parent in (folder, *folder.parents):
+        if parent.exists():
+            break
+        missing.append(parent)
     written: List[Tuple[Path, bytes]] = []
-    ours: List[Path] = []
+    made_folders: List[Path] = []
     try:
-        for name, data in made.items():
-            path = folder / name
-            try:
-                with open(path, "xb") as handle:
-                    ours.append(path)
-                    handle.write(data)
-                read_back = path.read_bytes()
-            except OSError as error:
-                raise EditError(f"could not write {path}: {error}") from error
-            if read_back != data:
-                raise EditError(f"{path} did not read back as written")
-            written.append((path, data))
+        for parent in reversed(missing):
+            _make_folder(parent, made_folders)
+        _write_files(folder, made, written)
+        for directory in (game, game / "Mods", game / "UserData"):
+            _make_folder(directory, made_folders)
+        _write_files(game, game_files, written)
     except EditError as error:
-        stayed = _take_away(ours, folder if is_new else None)
+        stayed = _take_away(written, made_folders)
         if stayed:
             names = ", ".join(str(path) for path in stayed)
-            raise LeftBehind(f"{error}. What was written before could not be taken away again: {names}. Delete "
-                             "it before the next run") from error
+            next_step = "Delete it before the next run"
+            if any(path in made_folders for path in stayed):
+                next_step = "Choose another empty folder for the next run"
+            raise LeftBehind(f"{error}. What was written before could not be taken away again: {names}. "
+                             f"{next_step}") from error
         raise
     return written
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write two invented survival saves, a profile and a settings file to try the tools on.")
+        description="Write two invented survival saves, a profile, a settings file and a game folder.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -461,10 +512,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Refused: {error}", file=sys.stderr)
         print("Nothing was written.", file=sys.stderr)
         return 1
-    for path, data in written:
+    top_files = [(path, data) for path, data in written if path.parent == args.folder]
+    for path, data in top_files:
         print(f"Written:  {path}, {len(data):,} bytes")
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-    print("The two saves, profile and settings file are invented. No game wrote them, "
+    count = len(written) - len(top_files)
+    print(f"Written:  {args.folder / GAME_FOLDER}, a game folder with {count} invented files")
+    print("The two saves, profile, settings file and game folder are invented. No game wrote them, "
           "and no game has loaded them.")
     return 0
 

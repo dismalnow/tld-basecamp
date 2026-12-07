@@ -3,7 +3,7 @@ r"""Tests for tld_example_save.py.
 Run from this folder:
     python -m unittest test_tld_example_save -v
 
-The example saves, profile and settings are invented, so these tests need no game files. test_readme_examples.py
+The example saves, profile, settings and game folder are invented. test_readme_examples.py
 checks what the tools print for them against README.md.
 """
 
@@ -25,6 +25,22 @@ import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_save_reader as reader
 from tld_save_edit import EditError
+
+
+EMPTY_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+GAME_FILES = (
+    ("Mods/CampLantern.dll", 0, EMPTY_HASH),
+    ("Mods/CampLantern.json", 101, "349db28fb7fc68c497e1aca318bd221c70a1b884d4a925372ec5bffa9dd2b73a"),
+    ("Mods/HotkeyMod.dll", 0, EMPTY_HASH),
+    ("Mods/QuickHands.dll", 0, EMPTY_HASH),
+    ("Mods/QuickHands.json", 112, "75cb022068cd31fb092808cad76424e365df3ccd9c5ab7e084313c41dc3f8532"),
+    ("Mods/QuickHandsContainers.json", 46, "8e3c3ca5241c91679c76d96b61cb16be7c5cc65d9faf9456c37673bfba4bd1ae"),
+    ("Mods/Snapshot Saver.json", 98, "c50c022ca6b7920510603f86ef2d2e455e2c31bb6a431d5579f3fd37c319bb25"),
+    ("Mods/Snapshot.Saver.dll", 0, EMPTY_HASH),
+    ("Mods/TrailMarker.dllBAK", 0, EMPTY_HASH),
+    ("Mods/TrailMarker.json", 40, "67dc2f3687c06eee12c016cef2c8cbe59590d03a03ba801bbe3ee8ca1600bd43"),
+    ("UserData/tld_hotkeys.json", 96, "08fbf993dbb5f7c86e3ef82f3603399f94aa85088b931fff65b6745a71588705"),
+)
 
 
 def run_main(*arguments: str) -> Tuple[int, str, str]:
@@ -138,45 +154,94 @@ class ExampleSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             written = example.write_example(target)
-            self.assertEqual([path.name for path, _ in written],
-                             ["sandbox1", "sandbox2", "profile_survival.189457", "settings_survival.189457"])
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
                     "settings_survival.189457": example.example_settings()}
+            names = list(made) + ["TheLongDark/" + name for name, _, _ in GAME_FILES]
+            self.assertEqual([path.relative_to(target).as_posix() for path, _ in written], names)
             for path, data in written:
                 self.assertEqual(path.read_bytes(), data)
-                self.assertEqual(data, made[path.name])
-            before = {path.name: path.read_bytes() for path in target.iterdir()}
+                if path.parent == target:
+                    self.assertEqual(data, made[path.name])
+            before = {p: p.read_bytes() for p in target.rglob("*") if p.is_file()}
             with self.assertRaises(EditError) as caught:
                 example.write_example(target)
             self.assertEqual(str(caught.exception),
                              f"the folder {target} is not empty. Name a folder that does not exist yet, so "
                              "that the example saves cannot land among saves of your own")
-            self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, before)
+            self.assertEqual({p: p.read_bytes() for p in target.rglob("*") if p.is_file()}, before)
             with self.assertRaises(EditError) as caught:
                 example.write_example(target / "sandbox1")
             self.assertEqual(str(caught.exception),
                              f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
             empty = Path(folder, "empty")
             empty.mkdir()
-            self.assertEqual(len(example.write_example(empty)), 4)
+            self.assertEqual(len(example.write_example(empty)), 15)
 
     def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             code, out, err = run_main(str(target))
             lines = out.splitlines()
-            self.assertEqual((code, err, len(lines)), (0, "", 9))
+            self.assertEqual((code, err, len(lines)), (0, "", 10))
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
                     "settings_survival.189457": example.example_settings()}
             for index, (name, data) in enumerate(made.items()):
                 self.assertEqual(lines[2 * index], f"Written:  {target / name}, {len(data):,} bytes")
                 self.assertEqual(lines[2 * index + 1], f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-            self.assertEqual(lines[8], "The two saves, profile and settings file are invented. "
+            self.assertEqual(lines[8],
+                             f"Written:  {target / 'TheLongDark'}, a game folder with 11 invented files")
+            self.assertEqual(lines[9], "The two saves, profile, settings file and game folder are invented. "
                              "No game wrote them, and no game has loaded them.")
             code, out, err = run_main(str(target))
             self.assertEqual((code, out), (1, ""))
             self.assertTrue(err.startswith(f"Refused: the folder {target} is not empty."))
             self.assertTrue(err.endswith("Nothing was written.\n"))
+
+    def test_invented_game_files_match_all_eleven_sizes_and_hashes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, "example")
+            written = example.write_example(target)
+            game = target / "TheLongDark"
+            self.assertEqual({p.relative_to(game).as_posix() for p in game.rglob("*")},
+                             {"Mods", "UserData", *(name for name, _, _ in GAME_FILES)})
+            self.assertEqual([(p.relative_to(game).as_posix(), len(data), hashlib.sha256(data).hexdigest())
+                              for p, data in written[4:]], list(GAME_FILES))
+            for name, _, digest in GAME_FILES:
+                self.assertEqual(hashlib.sha256((game / name).read_bytes()).hexdigest(), digest)
+
+    def test_late_file_and_folder_failures_clean_up_then_allow_retry(self) -> None:
+        mkdir = Path.mkdir
+        read = Path.read_bytes
+
+        def no_hotkeys(path: Path, mode: str) -> IO[Any]:
+            if path.name == "tld_hotkeys.json":
+                raise OSError("no space for hotkeys")
+            return open(path, mode)
+
+        def no_userdata(path: Path, *args: Any, **kwargs: Any) -> None:
+            if path.name == "UserData":
+                raise OSError("cannot make UserData")
+            mkdir(path, *args, **kwargs)
+
+        def bad_copy(path: Path) -> bytes:
+            return b"bad copy" if path.name == "tld_hotkeys.json" else read(path)
+
+        for fault, reason in ((mock.patch.object(example, "open", no_hotkeys, create=True), "no space"),
+                              (mock.patch.object(Path, "mkdir", no_userdata), "cannot make UserData"),
+                              (mock.patch.object(Path, "read_bytes", bad_copy), "did not read back")):
+            for existing in (True, False):
+                with self.subTest(reason=reason, existing=existing), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    target = root / "branch" / "example"
+                    if existing:
+                        target.mkdir(parents=True)
+                    with fault, self.assertRaisesRegex(EditError, reason):
+                        example.write_example(target)
+                    if existing:
+                        self.assertEqual(list(target.iterdir()), [])
+                    else:
+                        self.assertEqual(list(root.iterdir()), [])
+                    self.assertEqual(len(example.write_example(target)), 15)
 
     def test_a_run_that_stops_half_way_takes_away_what_it_wrote(self) -> None:
         def no_second_file(path: Path, mode: str) -> IO[Any]:
