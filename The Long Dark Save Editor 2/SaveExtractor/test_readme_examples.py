@@ -155,6 +155,14 @@ GUIDE: Tuple[Step, ...] = (
     Step("python tld_save_apply.py backups $profileFile", NOTHING),
     Step("python tld_save_apply.py restore $profileFile --from $profileBackup", NOTHING,
          datetime(2031, 4, 8, 11, 25, 10)),
+    # Put edited survival settings in place
+    Step('python tld_save_apply.py apply $settingsFile --from "$env:TEMP\\key.edited" --dry-run', ALL,
+         datetime(2032, 4, 15, 9, 15)),
+    Step('python tld_save_apply.py apply $settingsFile --from "$env:TEMP\\key.edited"', NOTHING,
+         datetime(2032, 4, 15, 9, 15)),
+    Step("python tld_save_apply.py backups $settingsFile", NOTHING),
+    Step("python tld_save_apply.py restore $settingsFile --from $settingsBackup", NOTHING,
+         datetime(2032, 4, 15, 9, 20)),
     # Several edits, then one apply
     Step("python tld_save_edit.py set-liters $save --item GEAR_WaterSupplyPotable --liters 2.5 "
          '--out "$env:TEMP\\sandbox1.step1"', NOTHING),
@@ -215,6 +223,8 @@ class GuideExamples(unittest.TestCase):
             "$donor": str(temp / "tld-example" / "sandbox2"),
             "$profileFile": str(temp / "tld-example" / "profile_survival.189457"),
             "$settingsFile": str(temp / "tld-example" / "settings_survival.189457"),
+            "$settingsBackup": str(cls.home / apply.DEFAULT_BACKUP_FOLDER /
+                                   "settings_survival.189457.backup-20320415-091500"),
             "$profileBackup": str(cls.home / apply.DEFAULT_BACKUP_FOLDER /
                                   "profile_survival.189457.backup-20310408-112342"),
         }
@@ -329,7 +339,9 @@ class GuideExamples(unittest.TestCase):
         self.assertEqual(Path(self.variables["$settingsFile"]).read_bytes(), example.example_settings())
         self.assertEqual(backups, ["profile_survival.189457.backup-20310408-112342",
                                    "profile_survival.189457.backup-20310408-112510",
-                                   "sandbox1.backup-20260110-101500", "sandbox1.backup-20260110-102000"])
+                                   "sandbox1.backup-20260110-101500", "sandbox1.backup-20260110-102000",
+                                   "settings_survival.189457.backup-20320415-091500",
+                                   "settings_survival.189457.backup-20320415-092000"])
 
 
 if __name__ == "__main__":

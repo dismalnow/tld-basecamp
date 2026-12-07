@@ -11,6 +11,7 @@ Usage:
 SAVE is the live save file in the game's save folder, for example
 ...\Hinterland\TheLongDark\Survival\sandbox1. EDITED_FILE is a file that tld_save_edit.py
 wrote. A survival profile can also be put in place. Its edited file comes from tld_profile.py.
+An edited survival settings file comes from tld_settings.py.
 This is the only tool in this folder that replaces a live file.
 
 apply refuses unless all of this holds:
@@ -42,6 +43,8 @@ or an option was wrong.
 
 For a profile, apply compares every field and permits only changes to feat progress.
 Restore identifies a profile backup by the build number in its file name.
+For settings, only editable options and the two numbers in a keyboard binding may change.
+Restore identifies a settings backup by the build number in its file name.
 """
 
 from __future__ import annotations
@@ -65,6 +68,7 @@ from typing import List, Optional, Sequence, Tuple
 import tld_profile as profile
 import tld_save_codec as codec
 import tld_save_edit as edit
+import tld_settings as settings
 from tld_save_codec import DecodedSave
 from tld_save_edit import Difference
 
@@ -147,17 +151,36 @@ def _header(save: DecodedSave) -> List[Tuple[str, str]]:
     return [(name, codec.render_json(value)) for name, value in save.slot.items() if name != codec.ENTRY_TABLE]
 
 
+def _file_time(save: DecodedSave, kind: str) -> Optional[str]:
+    if kind == "settings":
+        return settings.settings_time(save.slot)
+    return None if kind == "profile" else _saved_at(save)
+
+
 def _require_save_name(live: Path) -> None:
-    if not (codec.SAVE_NAME.fullmatch(live.name) or codec.PROFILE_NAME.fullmatch(live.name)):
+    rules = (codec.SAVE_NAME, codec.PROFILE_NAME, codec.SETTINGS_NAME)
+    if not any(rule.fullmatch(live.name) for rule in rules):
         raise ApplyError(f"{live.name} is not named like a save file (sandbox1, challenge3, ...) "
-                         "or a survival profile (profile_survival. followed by digits)")
+                         "or a survival profile or settings file (profile_survival. or settings_survival. "
+                         "followed by digits)")
 
 
 def _kind(live: Path) -> str:
+    if codec.SETTINGS_NAME.fullmatch(live.name):
+        return "settings"
     return "profile" if codec.PROFILE_NAME.fullmatch(live.name) else "save"
 
 
 def _require_kind(data: DecodedSave, name: str, live: Path) -> None:
+    kind = _kind(live)
+    if kind == "settings" or (not data.entries and settings.KEYBOARD in data.slot):
+        try:
+            settings.settings_fields(data)
+        except edit.EditError as error:
+            raise ApplyError(f"{name}: {error}. {live.name} requires survival settings") from error
+        if kind != "settings":
+            raise ApplyError(f"{name} holds survival settings. {live.name} requires a {kind}")
+        return
     try:
         profile.profile_fields(data)
     except edit.EditError as error:
@@ -169,7 +192,7 @@ def _require_kind(data: DecodedSave, name: str, live: Path) -> None:
             raise ApplyError(f"{name} holds a profile. {live.name} requires a save")
 
 
-def _profile_backup_name(name: str, live_name: str) -> bool:
+def _build_backup_name(name: str, live_name: str) -> bool:
     prefix = re.escape(live_name + BACKUP_MARK)
     return re.fullmatch(prefix + r"[0-9]{8}-[0-9]{6}(?:-(?:[2-9]|[1-9][0-9]+))?", name) is not None
 
@@ -178,6 +201,9 @@ def _require_backup_folder_outside(backup_dir: Path, live: Path) -> None:
     folder = backup_dir.resolve()
     save_folder = live.resolve().parent
     if folder == save_folder or save_folder in folder.parents:
+        if _kind(live) == "settings":
+            raise ApplyError(f"the backup folder {backup_dir} is inside the settings folder. "
+                             "Choose a backup folder outside it")
         raise ApplyError(f"the backup folder {backup_dir} is inside the game's save folder. Steam Cloud syncs "
                          "everything in there, so choose a backup folder outside it")
 
@@ -270,8 +296,8 @@ def _backup_path(backup_dir: Path, live: Path, now: Optional[datetime]) -> Path:
     return candidate
 
 
-def _last_change_check(current: DecodedSave, proposed: DecodedSave, live: Path,
-                       backup_dir: Path) -> Tuple[Optional[Path], Optional[str]]:
+def _last_change_check(current: DecodedSave, proposed: DecodedSave, live: Path, backup_dir: Path,
+                       changes: Sequence[Difference]) -> Tuple[Optional[Path], Optional[str]]:
     """Whether an edited file would undo the last change apply or restore made to the live save.
 
     Returns the backup the check used and the first part of the last change that the edited
@@ -292,6 +318,17 @@ def _last_change_check(current: DecodedSave, proposed: DecodedSave, live: Path,
         before = _decode_exact(newest.read_bytes(), newest.name)
     except (OSError, ApplyError):
         return None, None
+    if _kind(live) == "settings":
+        try:
+            previous = settings.settings_changes(before, current, history=True)
+        except edit.EditError:
+            return None, None
+        # One map can hold several independent edits. Check each action, just as we check each option.
+        new_values = {path: value for path, _, value in changes}
+        for path, old, new in previous:
+            if new_values.get(path) == old:
+                return newest, f"{path} would lose the change from {old} to {new}"
+        return newest, None
     if _kind(live) == "profile":
         try:
             if profile.first_other_change(before, current, history=True) is not None:
@@ -316,7 +353,7 @@ def plan_apply(live: Path, edited: Path, backup_dir: Path, now: Optional[datetim
     _require_backup_folder_outside(backup_dir, live)
     kind = _kind(live)
     if edited.resolve() == live.resolve():
-        tool = "tld_profile.py" if kind == "profile" else "tld_save_edit.py"
+        tool = {"profile": "tld_profile.py", "settings": "tld_settings.py", "save": "tld_save_edit.py"}[kind]
         raise ApplyError(f"{edited} is the live {kind} itself. Name the edited file that {tool} wrote")
     old_data = _read_file(live, f"the live {kind}")
     new_data = _read_file(edited, "the edited file")
@@ -324,7 +361,13 @@ def plan_apply(live: Path, edited: Path, backup_dir: Path, now: Optional[datetim
     proposed = _decode_exact(new_data, edited.name)
     _require_kind(current, live.name, live)
     _require_kind(proposed, edited.name, live)
-    if kind == "profile":
+    if kind == "settings":
+        try:
+            found = edit.SaveComparison((), (), settings.settings_changes(current, proposed))
+        except edit.EditError as error:
+            raise ApplyError(f"{edited.name}: {error}. "
+                             "Make the edit again from the settings as they are now") from error
+    elif kind == "profile":
         try:
             other = profile.first_other_change(current, proposed)
         except edit.EditError as error:
@@ -337,19 +380,20 @@ def plan_apply(live: Path, edited: Path, backup_dir: Path, now: Optional[datetim
         _require_copy_of(proposed, edited.name, live)
         _require_same_game_save(current, proposed, live, edited.name)
         _require_same_entries(current, proposed, live, edited.name)
-    found = edit.compare_saves(current, proposed)
+    if kind != "settings":
+        found = edit.compare_saves(current, proposed)
     if not (found.changes or found.removed or found.added):
         raise ApplyError(f"{edited.name} holds exactly what {live.name} already holds. Nothing to put in place")
-    checked_backup, undone = _last_change_check(current, proposed, live, backup_dir)
+    checked_backup, undone = _last_change_check(current, proposed, live, backup_dir, found.changes)
     if checked_backup is not None and undone is not None and not allow_undo:
         raise ApplyError(f"{edited.name} does not keep the last change made to {live.name}, so putting it in "
                          f"place would undo that change: {undone}. The backup {checked_backup.name} holds "
-                         f"the {kind} as it was before that change. If the edited file was made before it, "
+                         f"the {kind} as {'they were' if kind == 'settings' else 'it was'} before that change. "
+                         "If the edited file was made before it, "
                          f"make the edit again from {live.name} as it is now. To take the whole change "
                          "back, put that backup back with restore. To put this file in place as it is, "
                          "add --allow-undo")
-    return Plan(live, edited, new_data, None if kind == "profile" else _saved_at(proposed),
-                old_data, None if kind == "profile" else _saved_at(current),
+    return Plan(live, edited, new_data, _file_time(proposed, kind), old_data, _file_time(current, kind),
                 _backup_path(backup_dir, live, now), found.changes, found.removed, found.added,
                 checked_backup, undone)
 
@@ -370,22 +414,24 @@ def plan_restore(live: Path, backup: Path, backup_dir: Path, now: Optional[datet
     new_data = _read_file(backup, "the backup")
     kept = _decode_exact(new_data, backup.name)
     _require_kind(kept, backup.name, live)
-    is_profile = _kind(live) == "profile"
-    if is_profile:
-        if not _profile_backup_name(backup.name, live.name):
+    kind = _kind(live)
+    if kind != "save":
+        if not _build_backup_name(backup.name, live.name):
             raise ApplyError(f"this tool cannot tell which build {backup.name} belongs to. "
                              f"Choose a backup listed for {live.name}")
     else:
         _require_copy_of(kept, backup.name, live)
-    saved_at = None if is_profile else _saved_at(kept)
+    saved_at = _file_time(kept, kind)
     if not live.exists():
         return Plan(live, backup, new_data, saved_at, None, None, None, ())
     old_data = _read_file(live, f"the live {_kind(live)}")
     if old_data == new_data:
         raise ApplyError(f"{live.name} already holds exactly what {backup.name} holds. Nothing to put back")
     old_saved_at: Optional[str] = None
-    if is_profile:
-        _require_kind(_decode_exact(old_data, live.name), live.name, live)
+    if kind != "save":
+        current = _decode_exact(old_data, live.name)
+        _require_kind(current, live.name, live)
+        old_saved_at = _file_time(current, kind)
     else:
         try:
             current = codec.decode_save(old_data)
@@ -506,9 +552,14 @@ class Backup:
     saved_at: Optional[str]   # the game's own time stamp in the file. None when it cannot be read
 
 
-def _saved_at_in_file(path: Path) -> Optional[str]:
+def _saved_at_in_file(path: Path, kind: str) -> Optional[str]:
+    if kind == "profile":
+        return None
     try:
-        slot = json.loads(codec.lzf_decompress(path.read_bytes()))
+        data = path.read_bytes()
+        if kind == "settings":
+            return settings.settings_time(settings.settings_fields(codec.decode_save(data)))
+        slot = json.loads(codec.lzf_decompress(data))
     except (OSError, ValueError):
         return None
     value = slot.get("m_Timestamp") if isinstance(slot, dict) else None
@@ -529,9 +580,9 @@ def list_backups(save_name: str, backup_dir: Path) -> List[Backup]:
         return []
     prefix = save_name + BACKUP_MARK
     found = [path for path in backup_dir.iterdir() if path.is_file() and path.name.startswith(prefix)]
-    is_profile = codec.PROFILE_NAME.fullmatch(save_name) is not None
-    if is_profile:
-        found = [path for path in found if _profile_backup_name(path.name, save_name)]
+    kind = _kind(Path(save_name))
+    if kind != "save":
+        found = [path for path in found if _build_backup_name(path.name, save_name)]
     found.sort(key=lambda path: _backup_order(path.name[len(prefix):]), reverse=True)
     backups: List[Backup] = []
     for path in found:
@@ -539,7 +590,7 @@ def list_backups(save_name: str, backup_dir: Path) -> List[Backup]:
             size = path.stat().st_size
         except OSError:
             continue
-        backups.append(Backup(path, size, None if is_profile else _saved_at_in_file(path)))
+        backups.append(Backup(path, size, _saved_at_in_file(path, kind)))
     return backups
 
 
@@ -569,6 +620,8 @@ def _print_plan(plan: Plan, command: str) -> None:
                 else "not readable as a save")
         if kind == "profile":
             when = "a profile does not record when the game last saved"
+        elif kind == "settings":
+            when = f"settings as of {plan.old_saved_at}"
         print(f"{label:<12}{plan.live.name}, {len(plan.old_data):,} bytes, {when}")
     if command == "apply":
         print(f"Edited:     {plan.source}, {len(plan.new_data):,} bytes")
@@ -582,7 +635,7 @@ def _print_plan(plan: Plan, command: str) -> None:
                   f"{'s' if count == 1 else ''} (entry numbers as in the save)")
         else:
             print("Changes:    no other value differs")
-        shown = plan.changes if kind == "profile" else plan.changes[:SHOWN_CHANGES]
+        shown = plan.changes[:SHOWN_CHANGES] if kind == "save" else plan.changes
         for path, old, new in shown:
             print(f"              {path}: {old} -> {new}")
         if count > len(shown):
@@ -591,6 +644,8 @@ def _print_plan(plan: Plan, command: str) -> None:
         print("Checked:    both files pass the exact rebuild check")
         if kind == "profile":
             print("Checked:    only editable feat values differ from the live profile")
+        elif kind == "settings":
+            print("Checked:    only editable options and keyboard bindings differ from the live settings")
         else:
             print("Checked:    the edited file was made from the save as it is now")
         if plan.last_change_backup is not None and plan.undone is not None:
@@ -606,9 +661,11 @@ def _print_plan(plan: Plan, command: str) -> None:
                 print("Time:       a profile does not record when the game last saved")
         else:
             print(f"Restoring:  {plan.source}, {len(plan.new_data):,} bytes, "
-                  f"the save as of {plan.new_saved_at}")
+                  f"{'settings' if kind == 'settings' else 'the save'} as of {plan.new_saved_at}")
         print("Checked:    the game is not running")
         print(f"Checked:    that file passes the exact rebuild check and is a copy of {plan.live.name}")
+    if kind == "settings":
+        print("Untested:   putting settings in place is not tested in game.")
 
 
 def _run_change(command: str, live: Path, source: Path, backup_dir: Path, dry_run: bool,
@@ -628,7 +685,7 @@ def _run_change(command: str, live: Path, source: Path, backup_dir: Path, dry_ru
         return 1
     _print_plan(plan, command)
     if dry_run:
-        if _kind(live) == "profile":
+        if _kind(live) != "save":
             if plan.backup is not None:
                 print(f"Would copy: {plan.backup}")
             print(f"Dry run:    nothing was changed. {live.name} would be written from the checked file.")
@@ -648,12 +705,13 @@ def _run_change(command: str, live: Path, source: Path, backup_dir: Path, dry_ru
         print(f"Backup:     {plan.backup}, read back and identical")
     content = ("the edited " if command == "apply" else "the restored ") + _kind(live)
     print(f"Replaced:   {live.name} now holds {content}, read back and identical")
-    if plan.backup is not None and _kind(live) == "profile":
+    if plan.backup is not None and _kind(live) != "save":
+        kind = _kind(live)
         print("To undo in PowerShell:")
-        print("  $profileFile = '" + str(live).replace("'", "''") + "'")
-        print("  $profileBackup = '" + str(plan.backup).replace("'", "''") + "'")
+        print(f"  ${kind}File = '" + str(live).replace("'", "''") + "'")
+        print(f"  ${kind}Backup = '" + str(plan.backup).replace("'", "''") + "'")
         print("  $backupDir = '" + str(plan.backup.parent).replace("'", "''") + "'")
-        print("  python tld_save_apply.py restore $profileFile --from $profileBackup --backup-dir $backupDir")
+        print(f"  python tld_save_apply.py restore ${kind}File --from ${kind}Backup --backup-dir $backupDir")
     elif plan.backup is not None:
         print(f"To undo:    {_restore_command(live, plan.backup)}")
     return 0
@@ -670,18 +728,21 @@ def _run_backups(live: Path, backup_dir: Path) -> int:
         print(f"No backups of {live.name} in {backup_dir}.")
         return 0
     width = max(len(backup.path.name) for backup in found)
-    is_profile = _kind(live) == "profile"
+    kind = _kind(live)
+    is_profile = kind == "profile"
     heading = f"{'backup':<{width}}  {'bytes':>11}"
-    print(heading if is_profile else heading + "  the save as of")
+    time_heading = "settings as of" if kind == "settings" else "the save as of"
+    print(heading if is_profile else heading + "  " + time_heading)
     for backup in found:
         row = f"{backup.path.name:<{width}}  {backup.size:>11,}"
-        when = backup.saved_at if backup.saved_at is not None else "not readable as a save"
+        unreadable = "not readable as settings" if kind == "settings" else "not readable as a save"
+        when = backup.saved_at if backup.saved_at is not None else unreadable
         print(row if is_profile else row + "  " + when)
     if is_profile:
         print("A profile does not record when the game last saved.")
     print(f"{len(found)} backup{'' if len(found) == 1 else 's'} of {live.name} in {backup_dir}, newest first.")
-    if is_profile:
-        print("To put one back, give restore the profile name and --from with the path of its backup.")
+    if kind != "save":
+        print(f"To put one back, give restore the {kind} name and --from with the path of its backup.")
     else:
         print(f"To put one back: {_restore_command(live, backup_dir / 'BACKUP_NAME')}")
     return 0
@@ -689,8 +750,8 @@ def _run_backups(live: Path, backup_dir: Path) -> int:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Put an edited TLD save or survival profile in place after a checked backup, "
-                    "or put a backup back.",
+        description="Put an edited TLD save, survival profile or settings file in place after a checked "
+                    "backup, or put a backup back.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -707,11 +768,12 @@ or an option was wrong.
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name, text, metavar, source_help in (
             ("apply", "put an edited file in place of the live save, after a backup", "EDITED_FILE",
-             "the file that tld_save_edit.py or tld_profile.py wrote"),
+             "the file that tld_save_edit.py, tld_profile.py or tld_settings.py wrote"),
             ("restore", "put a backup back in place of the live save", "BACKUP_FILE",
              "the backup to put back, as backups lists it")):
         change = commands.add_parser(name, help=text)
-        change.add_argument("save", type=Path, metavar="FILE", help="the live save or survival profile")
+        change.add_argument("save", type=Path, metavar="FILE",
+                            help="the live save, survival profile or settings file")
         change.add_argument("--from", dest="source", required=True, type=Path, metavar=metavar,
                             help=source_help)
         change.add_argument("--backup-dir", type=Path, metavar="FOLDER", help=folder_help)
@@ -722,7 +784,7 @@ or an option was wrong.
                                 help="put the file in place even when it takes back the last change that "
                                      "apply or restore made to the save, or a part of it")
     listing = commands.add_parser("backups", help="list the backups of one save, newest first")
-    listing.add_argument("save", type=Path, metavar="FILE", help="the live save or profile, or just its name")
+    listing.add_argument("save", type=Path, metavar="FILE", help="the live save, profile or settings file")
     listing.add_argument("--backup-dir", type=Path, metavar="FOLDER", help=f"where the backups are. {usual}")
     args = parser.parse_args(argv)
     backup_dir = args.backup_dir

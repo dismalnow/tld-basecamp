@@ -21,7 +21,7 @@ import tld_options as options
 import tld_save_codec as codec
 from tld_keys import ACTIONS, CONFIRMED_KEYS, ELEMENT_IDS, KEY_CODES, MODIFIERS, MOUSE_ELEMENTS
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
-from tld_save_edit import EditError, check_new_file_path, differences, write_new_file
+from tld_save_edit import Difference, EditError, check_new_file_path, differences, write_new_file
 
 KEYBOARD = "m_RewiredKeyboardMap"
 MOUSE = "m_RewiredMouseMap"
@@ -97,6 +97,11 @@ def _header_number(slot: Dict[str, JsonValue], key: str) -> str:
     except (ValueError, OverflowError):
         return f"{key} is outside the date range"
     return stamp.isoformat(sep=" ", timespec="minutes") + " UTC"
+
+
+def settings_time(slot: Record) -> str:
+    """The UTC time in a settings file, as the options command shows it."""
+    return _header_number(slot, "m_LastValidUtcTicks")
 
 
 def _tag(element: ET.Element) -> str:
@@ -396,7 +401,7 @@ def _change_option(slot: Record, name: str, text: str) -> Tuple[OptionChange, Li
 def _options(name: str, size: int, slot: Record, maps: Sequence[MapList], show_all: bool) -> List[str]:
     values = [line for key, value in slot.items() if key not in (KEYBOARD, MOUSE) and key not in KEPT
               for line in ([f"{TOKEN}: (not shown: a token)"] if key == TOKEN else _option_lines(key, value))]
-    time = _header_number(slot, "m_LastValidUtcTicks")
+    time = settings_time(slot)
     build = _header_number(slot, "m_Changelist")
     lines = [f"Settings: {name}, {size:,} bytes", f"Time: {time}  Build: {build}", "Options", *values]
     for device in maps:
@@ -699,9 +704,13 @@ class KeyChange:
     old_code: int
     new_code: int
 
+    def difference(self) -> Difference:
+        return (_action_name(self.action), Control(False, self.old_code, ()).name,
+                Control(False, self.new_code, ()).name)
+
     def describe(self) -> str:
-        old = Control(False, self.old_code, ()).name
-        return f"{_action_name(self.action)}: {old} -> {KEY_CODES[self.new_code]}"
+        action, old, new = self.difference()
+        return f"{action}: {old} -> {new}"
 
     def prove(self, before: Record, after: Record) -> None:
         found = [path for path, _, _ in differences(before, after)]
@@ -815,6 +824,87 @@ def _edit(data: bytes, command: str, name: str, value: str) -> Tuple[bytes, List
                         "with an empty entry table")
     change.prove(codec.decode_save(data).slot, codec.decode_save(edited).slot)
     return edited, ["Change:   " + change.describe(), *notes]
+
+
+def _key_differences(before: Record, after: Record, history: bool) -> List[Difference]:
+    try:
+        left, right = _keyboard_text(before), _keyboard_text(after)
+        mouse = _read_maps(before, MOUSE, "Mouse")
+        if mouse.errors:
+            raise EditError(" ".join(mouse.errors))
+        try:
+            changes = _keyboard_changes(left, right)
+        except EditError:
+            if not history:
+                raise
+            # A restore can put an old key spelling or an unknown old key code back.
+            changes = [KeyChange(c.action, c.new_code, c.old_code) for c in _keyboard_changes(right, left)]
+    except EditError as error:
+        raise EditError(f"{KEYBOARD}: {error}") from error
+    return [change.difference() for change in changes]
+
+
+def _record_changes(before: Record, after: Record, parent: FieldPath, history: bool) -> Iterator[Difference]:
+    # Compare actual keys, including the order in each record. A field name can itself contain " > ".
+    order = dict(before)
+    specs = TABLES[parent]
+    for name in before:
+        if name in after:
+            continue
+        path = (*parent, name)
+        spec = specs.get(name, "unknown")
+        if not history or not _editable(spec):
+            raise EditError(f"{' > '.join(path)} is missing from the edited file")
+        _check_stored(path, spec, before[name])
+        del order[name]
+        yield " > ".join(path), _scalar(before[name]), "(live file leaves it out)"
+
+    for name, new in after.items():
+        path = (*parent, name)
+        label = " > ".join(path)
+        old = before.get(name)
+        if name in before and next(differences(old, new), None) is None:
+            continue
+        spec = specs.get(name, "unknown")
+        if path in TABLES:
+            left, right = _child_record(old, path), _child_record(new, path)
+            if left is None or right is None:
+                raise EditError(f"{label} differs. An edit requires the same record in both files")
+            yield from _record_changes(left, right, path, history)
+        elif path == (KEYBOARD,):
+            yield from _key_differences(before, after, history)
+        elif _editable(spec):
+            if name in before:
+                _check_stored(path, spec, old)
+            _check_stored(path, spec, new)
+            if not history:
+                try:
+                    canonical = _requested(spec, _scalar(new))
+                except EditError as error:
+                    raise EditError(f"{label}: {error}") from error
+                if canonical != new:
+                    raise EditError(f"{label} is not written in the form used by set-option")
+            _put_option(order, path, new)
+            yield label, _scalar(old) if name in before else "(live file leaves it out)", _scalar(new)
+        else:
+            # A refusal names the field only. A token or an older field can hold private text.
+            raise EditError(f"{label} differs. The settings editor keeps this field as it is")
+    if list(order) != list(after):
+        moved = [a for a, b in zip(order, after) if a != b]
+        raise EditError(f"The order of the fields differs at {' > '.join(parent) or 'the top level'}: "
+                        + ", ".join(moved))
+
+
+def settings_changes(before: DecodedSave, after: DecodedSave, *,
+                     history: bool = False) -> Tuple[Difference, ...]:
+    """Return option and binding changes, or name the first change the settings editor cannot make.
+
+    A previous restore may have returned an option to an older value or to being left out.
+    """
+    left, right = settings_fields(before), settings_fields(after)
+    _check_documents(left)
+    _check_documents(right)
+    return tuple(_record_changes(left, right, (), history))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

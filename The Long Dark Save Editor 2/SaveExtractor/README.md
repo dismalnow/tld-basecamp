@@ -33,9 +33,10 @@ game's own files needs `UnityPy`.
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
-| `tld_save_apply.py` | Applies edits to a save or survival profile after a checked backup, or restores it |
+| `tld_save_apply.py` | Applies or restores a save, survival profile or settings file after a checked backup |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
 | `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
+| `test_tld_apply_settings.py` | Tests for applying and restoring survival settings |
 | `tld_example_save.py` | Writes two invented saves, a survival profile and a settings file |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
 | `test_readme_examples.py` | Checks this guide's output against the four invented files |
@@ -2110,6 +2111,60 @@ As with a save, a usable newest backup lets `apply` refuse to undo the last chan
 `--allow-undo`. A change to a field outside feat progress makes that backup unsuitable for this check.
 If two files differ only in editable progress, their contents alone cannot identify who changed them.
 Putting an edited profile in place and restoring it have been checked with the invented profile only.
+
+### Put edited survival settings in place
+
+Close the game. The current settings file is the `settings_survival.` file with the highest numeric
+suffix in `%LOCALAPPDATA%\Hinterland\TheLongDarkNoSync\Survival`. To preview a change, name that
+live file and the copy that `set-option` or `set-key` wrote. This example uses the invented
+settings and the Journal key change above.
+
+```powershell
+python tld_save_apply.py apply $settingsFile --from "$env:TEMP\key.edited" --dry-run
+```
+
+```text
+Settings:   settings_survival.189457, 1,870 bytes, settings as of 2031-07-19 14:37 UTC
+Edited:     C:\Users\you\AppData\Local\Temp\key.edited, 1,861 bytes
+Changes:    1 value differs
+              Journal: J -> Tab
+Checked:    the game is not running
+Checked:    both files pass the exact rebuild check
+Checked:    only editable options and keyboard bindings differ from the live settings
+Untested:   putting settings in place is not tested in game.
+Would copy: C:\Users\you\TLD-save-backups\settings_survival.189457.backup-20320415-091500
+Dry run:    nothing was changed. settings_survival.189457 would be written from the checked file.
+```
+
+The plan shows the UTC time in `m_LastValidUtcTicks`, the same time shown by `options`. It lists each
+changed option with its path and both values. If the live file leaves out an option, the plan says so.
+A changed keyboard binding appears as the action and its old and new keys.
+
+`apply` compares both files. An option may be changed or put in at its place in an existing record.
+A changed keyboard map must have the same bindings, field order and text apart from the two key numbers
+for each changed action. The mouse map, text options, unknown fields and fields kept by the game must
+all match. In the real settings files checked, the UTC ticks differed between any two writes of the
+game. If the time or another protected field differs, make the edit again from the current settings. The comparison can identify allowable changes.
+It cannot tell which program made two files that differ only in those changes.
+
+```powershell
+python tld_save_apply.py apply $settingsFile --from "$env:TEMP\key.edited"
+python tld_save_apply.py backups $settingsFile
+$settingsBackup = "$HOME\TLD-save-backups\settings_survival.189457.backup-20320415-091500"
+python tld_save_apply.py restore $settingsFile --from $settingsBackup
+```
+
+Choose the backup that `backups` lists for your file. Keep its name, including the build number, date,
+time and any numbered suffix. A settings file has no internal save name. `restore` checks the name of the
+backup and that it holds settings. It can put back a missing file. An existing settings file must pass
+the exact rebuild check. Both commands read back the backup outside the settings folder before replacing
+the live file, then read the replacement back. A dry run performs the checks and leaves the files alone.
+
+As with a profile, `apply` checks the newest usable backup in the chosen folder for an edit it would undo.
+It checks each option and each action, including separate bindings in one map. A newer game time or
+another difference outside those edits makes that backup unsuitable. To allow an undo named in the
+preview, add `--allow-undo`. Putting settings in place is **not tested in game**. No game has loaded
+a settings file put in place this way.
 
 ### Several edits, then one apply
 
