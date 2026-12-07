@@ -50,21 +50,21 @@ BY_KEY = (("A", "Left"), ("D", "Right"), ("E", "Interact, PickUp"), ("Escape", "
           ("Mouse Horizontal", "Mouse_Horizontal"), ("Mouse Vertical", "Mouse_Vertical"),
           ("Mouse Wheel", "Scroll"), ("Left Mouse Button", "Fire, Interact"))
 OPTIONS = (
-    "m_MasterVolume: 0.8300", "m_SoundVolume: 0.675", "m_MusicVolume: 0.24", "m_VoiceVolume: 0.915",
-    "m_GraphicsMode: Windowed", "m_Resolution > width: 1600", "m_Resolution > height: 900",
+    "m_MasterVolume: 0.83", "m_SoundVolume: 0.67", "m_MusicVolume: 0.24", "m_VoiceVolume: 0.91",
+    "m_GraphicsMode: Window", "m_Resolution > width: 1600", "m_Resolution > height: 900",
     "m_FieldOfView: 77.5", "m_PaperWhite: 169.25", "m_PeakBrightness: 713.0",
     "m_DoneBrightnessAdjustment: yes", QUALITY + " > m_CurrentQuality: Custom",
     QUALITY + " > m_QualityCustom > m_ShadowsEnabled: yes",
-    QUALITY + " > m_QualityCustom > m_ShadowResolution: 2",
-    QUALITY + " > m_QualityCustom > m_TextureDetail: High",
-    QUALITY + " > m_QualityCustom > m_GrassDensity: 0.6250",
-    QUALITY + " > m_QualityCustom > m_ReflectionQuality: Medium",
-    QUALITY + " > m_QualityCustom > m_FogEnabled: no",
-    QUALITY + " > m_QualityCustom > m_DrawDistance: 418.75",
-    "m_VsyncCount: 1", "m_StandaloneFramerateCap: 87", "m_Units: Metric", "m_HudSize: Medium",
-    "m_SubtitlesState: On", "m_Language: English", "m_MouseSensitivityPercentage: 0.4625",
-    "m_ZoomSensitivityPercentage: 0.2750", "m_MouseSmoothing: no", "m_DisableClickHold: yes",
-    "m_AccessibleStruggle: no", "m_AutoWalkEnabled: yes",
+    QUALITY + " > m_QualityCustom > m_ShadowQuality: High",
+    QUALITY + " > m_QualityCustom > m_ShadowResolution: Medium",
+    QUALITY + " > m_QualityCustom > m_SSAO: Low",
+    QUALITY + " > m_QualityCustom > m_TextureStreamingBudget: 1536",
+    QUALITY + " > m_QualityCustom > m_RockDrawDistance: 1.35",
+    QUALITY + " > m_QualityCustom > m_GroundDetailsDensity: 62.5",
+    "m_VsyncCount: 1", "m_StandaloneFramerateCap: 87", "m_Units: Imperial", "m_HudSize: Regular",
+    "m_SubtitlesState: On", "m_Language: English", "m_MouseSensitivityPercentage: 0.46",
+    "m_ZoomSensitivityPercentage: 0.27", "m_MouseSmoothing: no", "m_DisableClickHold: yes",
+    "m_AccessibleStruggle: yes", "m_AutoWalkEnabled: yes",
 )
 
 

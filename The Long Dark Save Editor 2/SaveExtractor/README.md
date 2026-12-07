@@ -59,8 +59,8 @@ Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,466 bytes
 SHA-256:  153a7449ebf655d5897833d2efcd6c3c97c6693acaff86733e113d0c34abf683
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1,045 bytes
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
-Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,867 bytes
-SHA-256:  36b0bb4e56678fc56b911d44e8094665e0d64158cb414e2fae850bdade9c784d
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,870 bytes
+SHA-256:  fdb1e19cada1f405b6ba78fd63e6f8bde18103dc9b597801520044f3a4b24143
 The two saves, profile and settings file are invented. No game wrote them, and no game has loaded them.
 ```
 
@@ -1660,14 +1660,14 @@ python tld_settings.py options $settingsFile
 ```
 
 ```text
-Settings: settings_survival.189457, 1,867 bytes
+Settings: settings_survival.189457, 1,870 bytes
 Time: 2031-07-19 14:37 UTC  Build: 189471
 Options
-m_MasterVolume: 0.8300
-m_SoundVolume: 0.675
+m_MasterVolume: 0.83
+m_SoundVolume: 0.67
 m_MusicVolume: 0.24
-m_VoiceVolume: 0.915
-m_GraphicsMode: Windowed
+m_VoiceVolume: 0.91
+m_GraphicsMode: Window
 m_Resolution > width: 1600
 m_Resolution > height: 900
 m_FieldOfView: 77.5
@@ -1676,23 +1676,23 @@ m_PeakBrightness: 713.0
 m_DoneBrightnessAdjustment: yes
 m_QualityLevelSettingsSerialized > m_CurrentQuality: Custom
 m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowsEnabled: yes
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowResolution: 2
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_TextureDetail: High
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_GrassDensity: 0.6250
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_ReflectionQuality: Medium
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_FogEnabled: no
-m_QualityLevelSettingsSerialized > m_QualityCustom > m_DrawDistance: 418.75
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowQuality: High
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowResolution: Medium
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_SSAO: Low
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TextureStreamingBudget: 1536
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_RockDrawDistance: 1.35
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_GroundDetailsDensity: 62.5
 m_VsyncCount: 1
 m_StandaloneFramerateCap: 87
-m_Units: Metric
-m_HudSize: Medium
+m_Units: Imperial
+m_HudSize: Regular
 m_SubtitlesState: On
 m_Language: English
-m_MouseSensitivityPercentage: 0.4625
-m_ZoomSensitivityPercentage: 0.2750
+m_MouseSensitivityPercentage: 0.46
+m_ZoomSensitivityPercentage: 0.27
 m_MouseSmoothing: no
 m_DisableClickHold: yes
-m_AccessibleStruggle: no
+m_AccessibleStruggle: yes
 m_AutoWalkEnabled: yes
 Keyboard: 14 bindings
 Mouse: 5 bindings

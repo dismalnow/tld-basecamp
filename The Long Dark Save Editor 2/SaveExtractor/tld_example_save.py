@@ -353,23 +353,23 @@ def example_settings() -> bytes:
     mouse = _example_map("MouseMap", "c43a917e-5806-46d2-b7f9-8c2451a037be", ((6, 3, 0), (45, 3, 0)),
                          ((2, 0, 0), (3, 1, 0), (97, 2, 0)))
     quality: Dict[str, JsonValue] = {
-        "m_ShadowsEnabled": True, "m_ShadowResolution": Number("2"), "m_TextureDetail": "High",
-        "m_GrassDensity": Number("0.6250"), "m_ReflectionQuality": "Medium", "m_FogEnabled": False,
-        "m_DrawDistance": Number("418.75"),
+        "m_ShadowsEnabled": True, "m_ShadowQuality": "High", "m_ShadowResolution": "Medium",
+        "m_SSAO": "Low", "m_TextureStreamingBudget": Number("1536"), "m_RockDrawDistance": Number("1.35"),
+        "m_GroundDetailsDensity": Number("62.5"),
     }
     slot: Dict[str, JsonValue] = {
-        "m_MasterVolume": Number("0.8300"), "m_SoundVolume": Number("0.675"),
-        "m_MusicVolume": Number("0.24"), "m_VoiceVolume": Number("0.915"), "m_GraphicsMode": "Windowed",
+        "m_MasterVolume": Number("0.83"), "m_SoundVolume": Number("0.67"),
+        "m_MusicVolume": Number("0.24"), "m_VoiceVolume": Number("0.91"), "m_GraphicsMode": "Window",
         "m_Resolution": {"width": Number("1600"), "height": Number("900")}, "m_FieldOfView": Number("77.5"),
         "m_PaperWhite": Number("169.25"), "m_PeakBrightness": Number("713.0"),
         "m_DoneBrightnessAdjustment": True,
         "m_QualityLevelSettingsSerialized": NestedJson({
             "m_CurrentQuality": "Custom", "m_QualityCustom": quality}),
-        "m_VsyncCount": Number("1"), "m_StandaloneFramerateCap": Number("87"), "m_Units": "Metric",
-        "m_HudSize": "Medium", "m_SubtitlesState": "On", "m_Language": "English",
-        "m_MouseSensitivityPercentage": Number("0.4625"), "m_ZoomSensitivityPercentage": Number("0.2750"),
+        "m_VsyncCount": Number("1"), "m_StandaloneFramerateCap": Number("87"), "m_Units": "Imperial",
+        "m_HudSize": "Regular", "m_SubtitlesState": "On", "m_Language": "English",
+        "m_MouseSensitivityPercentage": Number("0.46"), "m_ZoomSensitivityPercentage": Number("0.27"),
         "m_MouseSmoothing": False, "m_RewiredKeyboardMap": [keyboard], "m_RewiredMouseMap": [mouse],
-        "m_DisableClickHold": True, "m_AccessibleStruggle": False, "m_AutoWalkEnabled": True,
+        "m_DisableClickHold": True, "m_AccessibleStruggle": True, "m_AutoWalkEnabled": True,
         "m_LastValidUtcTicks": Number("640778350461845367"), "m_Version": Number("12"),
         "m_Changelist": Number("189471"), "m_Dict": {}, "CompressedSizeBytes": Number("2103"),
     }
