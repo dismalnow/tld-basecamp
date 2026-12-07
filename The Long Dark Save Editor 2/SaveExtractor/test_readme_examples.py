@@ -51,6 +51,7 @@ FROM_THE_GAME = "Game version: 2.60 189457 S. Parts read: base, DLC01, DLC02."
 
 ALL = "all"             # README.md shows everything the command prints
 PART = "part"           # README.md shows some of the lines
+LEFT_OUT = "Left out of this file"  # options --all repeats the stored values before this heading
 NOTHING = "nothing"     # README.md shows the command without its output
 
 
@@ -121,10 +122,15 @@ GUIDE: Tuple[Step, ...] = (
     Step(f"python tld_save_edit.py set-feats $save --none {EDITED}", ALL),
     # The game's settings
     Step("python tld_settings.py options $settingsFile", ALL),
+    Step("python tld_settings.py options $settingsFile --all", LEFT_OUT),
     Step("python tld_settings.py keys $settingsFile", ALL),
     Step("python tld_settings.py keys $settingsFile --by-key", ALL),
     Step("python tld_settings.py keys $settingsFile --all", NOTHING),
     Step("python tld_settings.py keys $settingsFile --raw", NOTHING),
+    Step('python tld_settings.py set-option $settingsFile --option m_HudType --to AlwaysOn '
+         '--out "$env:TEMP\\option.edited"', ALL),
+    Step('python tld_settings.py set-key $settingsFile --action Journal --key Tab '
+         '--out "$env:TEMP\\key.edited"', ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
@@ -254,7 +260,10 @@ class GuideExamples(unittest.TestCase):
                 code: object = tool(arguments)
             except SystemExit as stop:
                 code = stop.code
-        return code, cls.shown(console.getvalue())
+        lines = cls.shown(console.getvalue())
+        if step.shows == LEFT_OUT and LEFT_OUT in lines:
+            lines = lines[lines.index(LEFT_OUT):]
+        return code, lines
 
     @classmethod
     def shown(cls, printed: str) -> List[str]:
@@ -293,7 +302,7 @@ class GuideExamples(unittest.TestCase):
         blocks = fenced_blocks(self.readme, "text")
         for step, _, lines in self.results:
             with self.subTest(command=step.command):
-                if step.shows == ALL and lines not in blocks:
+                if step.shows in (ALL, LEFT_OUT) and lines not in blocks:
                     closest = max(blocks, key=lambda block: difflib.SequenceMatcher(a=block, b=lines).ratio())
                     self.assertEqual("\n".join(closest), "\n".join(lines),
                                      "README.md does not show what this command prints. The second text is "
@@ -303,7 +312,7 @@ class GuideExamples(unittest.TestCase):
                                     "README.md shows no line of what this command prints:\n" + "\n".join(lines))
 
     def test_every_output_in_the_guide_is_one_of_the_example_saves(self) -> None:
-        whole = [lines for step, _, lines in self.results if step.shows == ALL]
+        whole = [lines for step, _, lines in self.results if step.shows in (ALL, LEFT_OUT)]
         parts = [lines for step, _, lines in self.results if step.shows == PART]
         other = [block[0] for block in fenced_blocks(self.readme, "text")
                  if block not in whole and not any(all(line in lines for line in block) for lines in parts)]

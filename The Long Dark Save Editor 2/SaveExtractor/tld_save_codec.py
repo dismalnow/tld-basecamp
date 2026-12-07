@@ -45,6 +45,7 @@ ENTRY_TABLE = "m_Dict"
 # The game's save file names. Same rule as Util.GetSaveFiles in the C# editor.
 SAVE_NAME = re.compile(r"(ep[0-9])?(sandbox|challenge|story|relentless)[0-9]+")
 PROFILE_NAME = re.compile(r"profile_survival\.[0-9]+")
+SETTINGS_NAME = re.compile(r"settings_survival\.[0-9]+")
 
 
 class SaveFormatError(ValueError):

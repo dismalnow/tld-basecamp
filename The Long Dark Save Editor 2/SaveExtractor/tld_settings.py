@@ -1,26 +1,41 @@
-"""List options and key bindings in a survival settings file."""
+"""List survival settings or write an edited copy to a new file."""
 
 from __future__ import annotations
 
 import argparse
+import difflib
+import hashlib
 import re
 import sys
+import textwrap
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import DefaultDict, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import DefaultDict, Dict, FrozenSet, Iterator, List, Optional, Sequence, Tuple, Union
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 
+import tld_options as options
 import tld_save_codec as codec
-from tld_keys import ACTIONS, KEY_CODES, MODIFIERS, MOUSE_ELEMENTS
+from tld_keys import ACTIONS, CONFIRMED_KEYS, ELEMENT_IDS, KEY_CODES, MODIFIERS, MOUSE_ELEMENTS
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
-from tld_save_edit import EditError
+from tld_save_edit import EditError, check_new_file_path, differences, write_new_file
 
 KEYBOARD = "m_RewiredKeyboardMap"
 MOUSE = "m_RewiredMouseMap"
 KEPT = ("m_LastValidUtcTicks", "m_Version", "m_Changelist", "m_Dict", "CompressedSizeBytes")
 SETTINGS_FOLDER = r"%LOCALAPPDATA%\Hinterland\TheLongDarkNoSync\Survival"
+TOKEN = "m_SteamCloudToken"
+QUALITY = "m_QualityLevelSettingsSerialized"
+FieldPath = Tuple[str, ...]
+Record = Dict[str, JsonValue]
+TABLES: Dict[FieldPath, Dict[str, options.Spec]] = {
+    (): options.TOP_LEVEL, ("m_Resolution",): options.RESOLUTION,
+    (QUALITY,): options.QUALITY, (QUALITY, "m_QualityCustom"): options.CUSTOM_QUALITY,
+}
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-option", "set-key"})
 
 
 def settings_fields(save: DecodedSave) -> Dict[str, JsonValue]:
@@ -177,9 +192,210 @@ def _read_maps(slot: Dict[str, JsonValue], key: str, device: str) -> MapList:
     return result
 
 
-def _options(name: str, size: int, slot: Dict[str, JsonValue], maps: Sequence[MapList]) -> List[str]:
+def _editable(spec: options.Spec) -> bool:
+    return isinstance(spec, tuple) or spec in ("whole", "decimal", "switch")
+
+
+def _paths(parent: FieldPath = ()) -> Iterator[Tuple[FieldPath, options.Spec]]:
+    for name, spec in TABLES[parent].items():
+        path = (*parent, name)
+        yield path, spec
+        if path in TABLES:
+            yield from _paths(path)
+
+
+def _child_record(value: JsonValue, path: FieldPath) -> Optional[Record]:
+    if path == (QUALITY,):
+        value = value.value if isinstance(value, NestedJson) else None
+    return value if isinstance(value, dict) else None
+
+
+def _parent_record(slot: Record, path: FieldPath) -> Record:
+    fields = slot
+    for index, name in enumerate(path, 1):
+        child = _child_record(fields.get(name), path[:index])
+        if child is None:
+            label = " > ".join(path[:index])
+            raise EditError(f"This file has no readable {label} record. An edit does not put a record in")
+        fields = child
+    return fields
+
+
+def _missing_options(fields: Record, parent: FieldPath = ()) -> Iterator[Tuple[str, int]]:
+    for name, spec in TABLES[parent].items():
+        path = (*parent, name)
+        label = " > ".join(path)
+        if path in TABLES:
+            child = _child_record(fields.get(name), path)
+            if child is None:
+                reason = "unreadable" if name in fields else "missing"
+                count = sum(_editable(kind) for _, kind in _paths(path))
+                yield f"{label}: {reason} record. An edit does not put a record in.", count
+            else:
+                yield from _missing_options(child, path)
+        elif name not in fields and _editable(spec):
+            if isinstance(spec, tuple):
+                yield f"{label}: word", 1
+                for line in textwrap.wrap(", ".join(spec), width=108):
+                    yield "  " + line, 0
+            else:
+                yield f"{label}: {spec}", 1
+
+
+def _name(text: str, names: Sequence[str], kind: str) -> str:
+    choices = {name.casefold(): name for name in names}
+    query = text.casefold()
+    if query in choices:
+        return choices[query]
+    close = difflib.get_close_matches(query, choices, n=3, cutoff=0.0)
+    raise EditError(f"Unknown {kind} {text}. Did you mean " + ", ".join(choices[key] for key in close) + "?")
+
+
+def _option(text: str) -> Tuple[FieldPath, options.Spec]:
+    paths = dict(_paths())
+    paths.update({(key,): "kept" for key in KEPT})
+    query = tuple(part.strip().casefold() for part in text.split(">"))
+    matches = [p for p in paths if tuple(k.casefold() for k in p) == query
+               or (len(query) == 1 and p[-1].casefold() == query[0])]
+    if len(matches) > 1:
+        raise EditError("More than one option has that name. Use the full path: "
+                        + " or ".join(" > ".join(p) for p in matches))
+    if not matches:
+        names = [" > ".join(p) if len(query) > 1 else p[-1] for p in paths]
+        _name(text, names, "option")
+        raise EditError(f"Choose the full path of {text} as options shows it")
+    path = matches[0]
+    spec = paths[path]
+    if not _editable(spec):
+        reasons = {"map": "a key map. Use set-key to change an existing keyboard binding",
+                   "text": "a text field", "token": "a text field holding a token",
+                   "kept": "a field the game keeps for itself",
+                   "record": "a record. Choose an option inside it",
+                   "document": "a document. Choose an option inside it"}
+        raise EditError(f"{text} is {reasons[spec]}. Run options --all to see the editable options")
+    return path, spec
+
+
+def _requested(spec: options.Spec, text: str) -> JsonValue:
+    if isinstance(spec, tuple):
+        for word in spec:
+            if word.casefold() == text.casefold():
+                return word
+        raise EditError("Choose a word from " + ", ".join(spec))
+    if spec == "switch":
+        if text.lower() in ("yes", "no"):
+            return text.lower() == "yes"
+        raise EditError("For a switch, use yes or no")
+    if spec == "whole":
+        if re.fullmatch(r"[0-9]+", text):
+            return Number(text.lstrip("0") or "0")
+        raise EditError("Use a whole number written with digits only")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,4})?", text):
+        raise EditError("Use a decimal number written with digits and up to four places after the point")
+    whole, _, fraction = text.partition(".")
+    return Number((whole.lstrip("0") or "0") + "." + (fraction.rstrip("0") or "0"))
+
+
+def _check_stored(path: FieldPath, spec: options.Spec, value: JsonValue) -> None:
+    if isinstance(spec, tuple) and isinstance(value, str) or spec == "switch" and isinstance(value, bool):
+        return
+    if isinstance(value, Number):
+        if spec == "whole" and re.fullmatch(r"-?[0-9]+", value.literal):
+            return
+        if spec == "decimal":
+            try:
+                if Decimal(value.literal).is_finite():
+                    return
+            except InvalidOperation:
+                pass
+    raise EditError(f"The option table does not fit this file at {' > '.join(path)}. "
+                    "Run options to see the value it holds")
+
+
+def _inserted_keys(fields: Record, path: FieldPath) -> List[str]:
+    order = list(TABLES[path[:-1]])
+    later = set(order[order.index(path[-1]) + 1:]) - set(KEPT)
+    # Even in an older file, keep unknown fields and all existing fields in their original order.
+    following = next((key for key in fields if key in later), None)
+    if following is None and len(path) == 1:
+        following = ("m_LastValidUtcTicks" if "m_LastValidUtcTicks" in fields
+                     else next((key for key in fields if key in KEPT), None))
+    keys = list(fields)
+    keys.insert(keys.index(following) if following is not None else len(keys), path[-1])
+    return keys
+
+
+def _put_option(fields: Record, path: FieldPath, value: JsonValue) -> None:
+    name = path[-1]
+    if name in fields:
+        fields[name] = value
+    else:
+        ordered = {key: value if key == name else fields[key] for key in _inserted_keys(fields, path)}
+        fields.clear()
+        fields.update(ordered)
+
+
+def _check_documents(value: JsonValue, path: str = "") -> None:
+    if isinstance(value, NestedJson):
+        _check_documents(value.value, path)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            label = f"{path} > {key}" if path else key
+            _check_documents(child, TOKEN if path == TOKEN else label)
+    elif isinstance(value, list):
+        for i, child in enumerate(value):
+            _check_documents(child, TOKEN if path == TOKEN else f"{path}[{i}]")
+    elif isinstance(value, str) and codec.holds_unread_document(value):
+        raise EditError(f"The settings hold a nested document at {path} that cannot be read exactly. "
+                        "Choose settings written by the game")
+
+
+@dataclass(frozen=True)
+class OptionChange:
+    path: FieldPath
+    old: JsonValue
+    new: JsonValue
+
+    def describe(self) -> str:
+        old = "(left out, put in by this edit)" if self.old is None else _scalar(self.old)
+        return f"{' > '.join(self.path)}: {old} -> {_scalar(self.new)}"
+
+    def prove(self, before: Record, after: Record) -> None:
+        parent, name = self.path[:-1], self.path[-1]
+        left, right = _parent_record(before, parent), _parent_record(after, parent)
+        label = " > ".join(self.path)
+        expected = list(differences(self.old, self.new, label))
+        if self.old is None:
+            order = _inserted_keys(left, self.path)
+            expected = [(" > ".join(parent), "fields " + ", ".join(left), "fields " + ", ".join(order))]
+            # A field-list difference hides the record's children. Check all the common children too.
+            details = list(differences(before, after, each_field=True))
+            if name in left or list(right) != order or [item[0] for item in details] != [label]:
+                raise EditError("safety check failed: the inserted option or its neighboring fields differ")
+        if right.get(name) != self.new or list(differences(before, after)) != expected:
+            raise EditError("safety check failed: the settings differ outside the exact option edit asked for")
+
+
+def _change_option(slot: Record, name: str, text: str) -> Tuple[OptionChange, List[str]]:
+    path, spec = _option(name)
+    fields = _parent_record(slot, path[:-1])
+    old = fields.get(path[-1])
+    if path[-1] in fields:
+        _check_stored(path, spec, old)
+    new = _requested(spec, text)
+    same = old == new
+    if isinstance(old, Number) and isinstance(new, Number):
+        same = Decimal(old.literal) == Decimal(new.literal)
+    if same:
+        raise EditError(f"{' > '.join(path)} already holds {_scalar(old)}. Nothing to change")
+    _put_option(fields, path, new)
+    notes = ["The range the game accepts for this number is unknown."] if isinstance(new, Number) else []
+    return OptionChange(path, old, new), notes
+
+
+def _options(name: str, size: int, slot: Record, maps: Sequence[MapList], show_all: bool) -> List[str]:
     values = [line for key, value in slot.items() if key not in (KEYBOARD, MOUSE) and key not in KEPT
-              for line in _option_lines(key, value)]
+              for line in ([f"{TOKEN}: (not shown: a token)"] if key == TOKEN else _option_lines(key, value))]
     time = _header_number(slot, "m_LastValidUtcTicks")
     build = _header_number(slot, "m_Changelist")
     lines = [f"Settings: {name}, {size:,} bytes", f"Time: {time}  Build: {build}", "Options", *values]
@@ -195,6 +411,14 @@ def _options(name: str, size: int, slot: Dict[str, JsonValue], maps: Sequence[Ma
         else:
             lines.append(f"{key}: (missing)")
     lines.append(_count(len(values), "option value") + " listed.")
+    missing = list(_missing_options(slot))
+    if show_all:
+        lines.extend(("Left out of this file",
+                      "The game seems to leave an option out while it holds its default."))
+        lines.extend(line for line, _ in missing)
+    else:
+        count = _count(sum(n for _, n in missing), "editable option")
+        lines.append(f"{count} left out. Use --all to list them.")
     return lines
 
 
@@ -374,12 +598,240 @@ def _keys(maps: Sequence[MapList], raw: bool, by_key: bool, show_all: bool) -> L
     return lines + notes
 
 
+KEY_FIELDS = ("keyboardKeyCode", "elementIdentifierId")
+
+
+def _row_number(row: ET.Element, name: str) -> int:
+    cells = [child for child in row if _tag(child) == name]
+    number = _integer(cells[0].text or "") if len(cells) == 1 and not len(cells[0]) else None
+    if number is None:
+        raise EditError(f"{name} must hold one readable whole number. Choose a binding written by the game")
+    return number
+
+
+def _keyboard_text(slot: Record) -> str:
+    maps = slot.get(KEYBOARD)
+    if not isinstance(maps, list) or len(maps) != 1:
+        raise EditError("The keyboard list must hold exactly one map. Run keys to see the maps in this file")
+    if not isinstance(maps[0], str):
+        raise EditError("The keyboard map must be XML text. Choose settings written by the game")
+    return maps[0]
+
+
+@dataclass
+class KeyboardText:
+    document: DeviceMap
+    source: bytes
+    spans: Dict[Tuple[int, str], Tuple[int, int]]
+
+    @classmethod
+    def read(cls, text: str) -> KeyboardText:
+        document = _parse_map(text, "Keyboard map")
+        if document.mouse:
+            raise EditError("The keyboard list must hold a KeyboardMap. Choose settings written by the game")
+        # ElementTree reads the fields. Expat supplies offsets into the same text without serializing XML.
+        # Give both the bytes and their encoding, independent of the game's UTF-16 declaration.
+        source = text.encode("utf-8")
+        parser = expat.ParserCreate(encoding="UTF-8", namespace_separator="}")
+        stack: List[str] = []
+        spans: Dict[Tuple[int, str], Tuple[int, int]] = {}
+        row = -1
+        start = 0
+
+        def opened(tag: str, attributes: Dict[str, str]) -> None:
+            nonlocal row, start
+            stack.append(tag.rsplit("}", 1)[-1])
+            if len(stack) == 3 and stack[2] == "ActionElementMap":
+                row += 1
+            if len(stack) == 4:
+                start = parser.CurrentByteIndex
+
+        def closed(tag: str) -> None:
+            if len(stack) == 4 and stack[2] == "ActionElementMap" and stack[-1] in KEY_FIELDS:
+                end = parser.CurrentByteIndex
+                # Match a direct numeric text node. Quoted '>' characters can occur in an opening tag.
+                span = re.fullmatch(rb"""<(?:[^<>"']|"[^"]*"|'[^']*')*>[ \t\r\n]*([+-]?[0-9]+)[ \t\r\n]*""",
+                                    source[start:end])
+                if span:
+                    lo, hi = span.span(1)
+                    spans[row, stack[-1]] = (start + lo, start + hi)
+            stack.pop()
+
+        parser.StartElementHandler = opened
+        parser.EndElementHandler = closed
+        try:
+            parser.Parse(source, True)
+        except (ValueError, expat.ExpatError) as error:
+            raise EditError(f"The keyboard map cannot be read as XML: {error}") from error
+        return cls(document, source, spans)
+
+    def rows_for(self, action: int) -> List[int]:
+        return [i for i, (_, row) in enumerate(self.document.bindings)
+                if _row_number(row, "actionId") == action]
+
+    def pair(self, index: int) -> Tuple[int, int]:
+        _, row = self.document.bindings[index]
+        if _row_number(row, "elementType") != 1:
+            raise EditError("This binding needs elementType 1. Choose a keyboard button binding")
+        for modifier in ("modifierKey1", "modifierKey2", "modifierKey3"):
+            if _row_number(row, modifier) != 0:
+                raise EditError("This binding uses a modifier key. Choose a binding without a modifier")
+        return _row_number(row, KEY_FIELDS[0]), _row_number(row, KEY_FIELDS[1])
+
+    def span(self, index: int, name: str) -> Tuple[int, int]:
+        try:
+            return self.spans[index, name]
+        except KeyError as error:
+            raise EditError(f"{name} must be written as a whole number in the text of the binding") from error
+
+    def replace(self, replacements: Dict[Tuple[int, str], bytes]) -> bytes:
+        pieces: List[bytes] = []
+        offset = 0
+        for (lo, hi), value in sorted((self.span(*key), value) for key, value in replacements.items()):
+            pieces.extend((self.source[offset:lo], value))
+            offset = hi
+        return b"".join([*pieces, self.source[offset:]])
+
+
+@dataclass(frozen=True)
+class KeyChange:
+    action: int
+    old_code: int
+    new_code: int
+
+    def describe(self) -> str:
+        old = Control(False, self.old_code, ()).name
+        return f"{_action_name(self.action)}: {old} -> {KEY_CODES[self.new_code]}"
+
+    def prove(self, before: Record, after: Record) -> None:
+        found = [path for path, _, _ in differences(before, after)]
+        if found != [KEYBOARD + "[0]"]:
+            raise EditError("safety check failed: the settings differ outside the one keyboard map")
+        try:
+            changes = _keyboard_changes(_keyboard_text(before), _keyboard_text(after))
+        except EditError as error:
+            raise EditError(f"safety check failed: {error}") from error
+        if changes != [self]:
+            raise EditError("safety check failed: the keyboard map differs outside the binding asked for")
+
+
+def _keyboard_changes(old_text: str, new_text: str) -> List[KeyChange]:
+    """Read both maps and put back the old numeric literals. Every other byte must already match."""
+    old, new = KeyboardText.read(old_text), KeyboardText.read(new_text)
+    before, after = old.document.bindings, new.document.bindings
+    if len(before) != len(after):
+        raise EditError("the number of keyboard bindings differs")
+    changes: List[KeyChange] = []
+    restore: Dict[Tuple[int, str], bytes] = {}
+    for index, ((group, left), (other_group, right)) in enumerate(zip(before, after)):
+        if group != other_group or [c.tag for c in left] != [c.tag for c in right]:
+            raise EditError(f"the group or fields of keyboard binding {index + 1} differ")
+        changed = [_tag(a) for a, b in zip(left, right) if a.text != b.text]
+        if not changed:
+            continue
+        for tag in changed:
+            if tag not in KEY_FIELDS:
+                raise EditError(f"keyboard binding {index + 1} differs at {tag}")
+        action = _row_number(left, "actionId")
+        old_code, _ = old.pair(index)
+        new_code, element = new.pair(index)
+        key = KEY_CODES.get(new_code)
+        if action not in ACTIONS or len(old.rows_for(action)) != 1:
+            raise EditError("choose a known action with exactly one keyboard binding")
+        if key not in ELEMENT_IDS or ELEMENT_IDS[key] != element or old_code == new_code:
+            raise EditError(f"the key numbers of {_action_name(action)} do not match a key change")
+        for name, number in zip(KEY_FIELDS, (new_code, element)):
+            lo, hi = new.span(index, name)
+            if new.source[lo:hi] != str(number).encode("ascii"):
+                raise EditError(f"{name} is not written as the new key's number")
+            lo, hi = old.span(index, name)
+            restore[index, name] = old.source[lo:hi]
+        changes.append(KeyChange(action, old_code, new_code))
+    if new.replace(restore) != old.source:
+        raise EditError("the keyboard map text differs outside the two numbers of a changed binding")
+    return changes
+
+
+def _change_key(slot: Record, action_name: str, key_name: str) -> Tuple[KeyChange, List[str]]:
+    actions = {name: number for number, name in ACTIONS.items()}
+    codes = {name: number for number, name in KEY_CODES.items()}
+    action = actions[_name(action_name, list(actions), "action")]
+    key = _name(key_name, list(codes), "key")
+    if key == "None":
+        raise EditError("Choose a key other than None. This edit changes the key of an existing binding")
+    keyboard = KeyboardText.read(_keyboard_text(slot))
+    mouse = _read_maps(slot, MOUSE, "Mouse")
+    if mouse.errors:
+        raise EditError(" ".join(mouse.errors))
+    rows = keyboard.rows_for(action)
+    if not rows:
+        on_mouse = any(_row_number(row, "actionId") == action for doc in mouse.maps for _, row in doc.bindings)
+        note = " It has a mouse binding." if on_mouse else ""
+        raise EditError(f"{_action_name(action)} has no keyboard binding.{note} "
+                        "This tool changes the key of a binding that is there. Run keys to choose one")
+    if len(rows) != 1:
+        raise EditError(f"{_action_name(action)} has more than one keyboard binding. Choose another action")
+    index = rows[0]
+    old_code, _ = keyboard.pair(index)
+    new_code = codes[key]
+    if new_code == old_code:
+        raise EditError(f"{_action_name(action)} is already on {key}. Nothing to change")
+    notes: List[str] = []
+    if key not in CONFIRMED_KEYS:
+        notes.append(f"The number of {key} follows the order of the game's key list and is unconfirmed.")
+    shared = set()
+    for doc in (keyboard.document, *mouse.maps):
+        for _, row in doc.bindings:
+            # A mouse element has its own number space. Only a keyboardKeyCode can name this key.
+            if any(_tag(cell) == "keyboardKeyCode" and _integer(cell.text or "") == new_code for cell in row):
+                shared.add(_row_number(row, "actionId"))
+    shared.discard(action)
+    if shared:
+        names = ", ".join(_action_name(a) for a in sorted(shared, key=_action_order))
+        notes.append(f"{key} also serves {names}. "
+                     "One key on several actions is normal in the game's own layout.")
+    replacements = {(index, field): str(number).encode("ascii")
+                    for field, number in zip(KEY_FIELDS, (new_code, ELEMENT_IDS[key]))}
+    slot[KEYBOARD] = [keyboard.replace(replacements).decode("utf-8")]
+    return KeyChange(action, old_code, new_code), notes
+
+
+def _edit(data: bytes, command: str, name: str, value: str) -> Tuple[bytes, List[str]]:
+    check = codec.verify_save(data)
+    if not check.identical:
+        raise EditError(f"These settings do not pass the exact rebuild check: {check.detail}")
+    save = codec.decode_save(data)
+    slot = settings_fields(save)
+    _check_documents(slot)
+    change: Union[OptionChange, KeyChange]
+    if command == "set-option":
+        change, notes = _change_option(slot, name, value)
+    else:
+        change, notes = _change_key(slot, name, value)
+    edited = codec.encode_save(save)
+    check = codec.verify_save(edited)
+    if not check.identical or check.entries:
+        raise EditError("safety check failed: the edited settings must rebuild exactly "
+                        "with an empty entry table")
+    change.prove(codec.decode_save(data).slot, codec.decode_save(edited).slot)
+    return edited, ["Change:   " + change.describe(), *notes]
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    options = commands.add_parser("options", help="list the stored options and count the bindings")
+    listing = commands.add_parser("options", help="list the stored options and count the bindings")
+    listing.add_argument("--all", action="store_true", help="also list the options this file leaves out")
     keys = commands.add_parser("keys", help="list keyboard and mouse bindings")
-    for command in (options, keys):
+    option = commands.add_parser("set-option", help="change one option")
+    option.add_argument("--option", required=True, metavar="NAME", help="the option's path or last name")
+    option.add_argument("--to", required=True, metavar="VALUE", help="the new option value")
+    key = commands.add_parser("set-key", help="change the keyboard binding of one action")
+    key.add_argument("--action", required=True, metavar="NAME", help="the action name shown by keys")
+    key.add_argument("--key", required=True, metavar="KEY", help="the new keyboard key")
+    for command in (option, key):
+        command.add_argument("--out", required=True, type=Path, metavar="NEW_FILE", help="a new file")
+    for command in (listing, keys, option, key):
         command.add_argument("settings", type=Path, metavar="SETTINGS",
                              help="the survival settings file to read")
     view = keys.add_mutually_exclusive_group()
@@ -392,20 +844,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except OSError as error:
         print(f"Could not read {args.settings}: {error}", file=sys.stderr)
         return 2
+    editing = args.command in ("set-option", "set-key")
     try:
-        try:
-            save = codec.decode_save(data)
-        except codec.SaveFormatError as error:
-            raise EditError(f"this file cannot be decoded as survival settings: {error}. "
-                            "This tool does not read the story game's settings") from error
-        slot = settings_fields(save)
-        maps = (_read_maps(slot, KEYBOARD, "Keyboard"), _read_maps(slot, MOUSE, "Mouse"))
-        if args.command == "options":
-            lines = _options(args.settings.name, len(data), slot, maps)
+        if editing:
+            if codec.SETTINGS_NAME.fullmatch(args.out.name):
+                raise EditError(f"{args.out.name} is named like a live settings file. "
+                                "Choose a name such as settings.edited")
+            check_new_file_path(args.out)
+            name, value = (args.option, args.to) if args.command == "set-option" else (args.action, args.key)
+            edited, changes = _edit(data, args.command, name, value)
+            write_new_file(args.out, edited)
+            lines = [f"Settings: {args.settings.name}, {len(data):,} bytes, passes the exact rebuild check",
+                     *changes, "Checked:  the edited settings rebuild exactly and differ only as shown",
+                     "Checked:  the entry table is empty"]
+            if args.command in NOT_TESTED_IN_GAME:
+                lines.append(f"Untested: {args.command} is not tested in game.")
+            lines.extend((f"Written:  {args.out}, {len(edited):,} bytes",
+                          f"SHA-256:  {hashlib.sha256(edited).hexdigest()}",
+                          f"{args.settings.name} itself was not changed."))
         else:
-            lines = _keys(maps, args.raw, args.by_key, args.all)
-    except EditError as error:
+            try:
+                save = codec.decode_save(data)
+            except codec.SaveFormatError as error:
+                raise EditError(f"this file cannot be decoded as survival settings: {error}. "
+                                "This tool does not read the story game's settings") from error
+            slot = settings_fields(save)
+            maps = (_read_maps(slot, KEYBOARD, "Keyboard"), _read_maps(slot, MOUSE, "Mouse"))
+            if args.command == "options":
+                lines = _options(args.settings.name, len(data), slot, maps, args.all)
+            else:
+                lines = _keys(maps, args.raw, args.by_key, args.all)
+    except (EditError, codec.SaveFormatError) as error:
         print(f"Refused: {error}", file=sys.stderr)
+        if editing:
+            print("Nothing was written.", file=sys.stderr)
         return 1
     for line in lines:
         print(line)

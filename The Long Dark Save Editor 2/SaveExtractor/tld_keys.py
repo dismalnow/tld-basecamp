@@ -1,6 +1,6 @@
 """The names behind the numbers in the key maps of a survival settings file."""
 
-from typing import Dict
+from typing import Dict, FrozenSet
 
 # The actions, the key codes and the modifiers are the numbers and names in the game's own code, v2.60.
 # The numbers of the mouse elements were read in settings files that the game wrote, from the actions bound
@@ -65,3 +65,22 @@ MOUSE_ELEMENTS: Dict[int, str] = {
 MODIFIERS: Dict[int, str] = {
     0: "None", 1: "Control", 2: "Alt", 3: "Shift", 4: "Command",
 }
+
+# The element number follows the order of the game's key list, with Space through Escape in the
+# order observed in keyboard maps. Only the pairs in CONFIRMED_KEYS have been seen in game files.
+_ELEMENT_ORDER = (
+    "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z Alpha0 Alpha1 Alpha2 Alpha3 Alpha4 Alpha5 "
+    "Alpha6 Alpha7 Alpha8 Alpha9 Keypad0 Keypad1 Keypad2 Keypad3 Keypad4 Keypad5 Keypad6 Keypad7 Keypad8 "
+    "Keypad9 KeypadPeriod KeypadDivide KeypadMultiply KeypadMinus KeypadPlus KeypadEnter KeypadEquals "
+    "Space Backspace Tab Clear Return Pause Escape Exclaim DoubleQuote Hash Dollar Ampersand Quote LeftParen "
+    "RightParen Asterisk Plus Comma Minus Period Slash Colon Semicolon Less Equals Greater Question At "
+    "LeftBracket Backslash RightBracket Caret Underscore BackQuote Delete UpArrow DownArrow RightArrow "
+    "LeftArrow Insert Home End PageUp PageDown F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 "
+    "Numlock CapsLock ScrollLock RightShift LeftShift RightControl LeftControl RightAlt LeftAlt RightCommand "
+    "LeftCommand LeftWindows RightWindows AltGr Help Print SysReq Break Menu"
+)
+ELEMENT_IDS: Dict[str, int] = {name: i for i, name in enumerate(_ELEMENT_ORDER.split(), 1)}
+CONFIRMED_KEYS: FrozenSet[str] = frozenset((
+    "A C D E F G I J K M Q S W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape UpArrow "
+    "DownArrow RightArrow LeftArrow F5 F6 LeftShift LeftControl LeftAlt"
+).split())

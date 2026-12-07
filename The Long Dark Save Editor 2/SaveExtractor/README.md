@@ -27,9 +27,11 @@ game's own files needs `UnityPy`.
 | `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
-| `tld_settings.py` | Lists the options and key bindings in a survival settings file |
+| `tld_settings.py` | Lists survival options and bindings, and writes a copy with one option or key changed |
+| `tld_options.py` | Fields, kinds and word choices for survival options and custom graphics settings |
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
+| `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies edits to a save or survival profile after a checked backup, or restores it |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
@@ -1704,11 +1706,75 @@ m_Changelist: 189471
 m_Dict: (empty record)
 CompressedSizeBytes: 2103
 31 option values listed.
+41 editable options left out. Use --all to list them.
 ```
 
 A settings file does not hold every option the game has. In the real files checked, a field is missing
 where its value would be zero, off or the first word of its list. So the game seems to leave an option
 out while it holds its default, and an option that is missing from the listing is no error.
+
+Use `--all` to see which editable options the file leaves out. After the listing above, it prints
+the following lines. A missing resolution or quality record appears once. Its fields can only be
+edited in a file that already holds the record. The listing hides the value of `m_SteamCloudToken`.
+
+```powershell
+python tld_settings.py options $settingsFile --all
+```
+
+```text
+Left out of this file
+The game seems to leave an option out while it holds its default.
+m_ShowTimeOfDaySlider: switch
+m_ShowFrametime: switch
+m_FrameDumperUnlocked: switch
+m_ConsoleUnlocked: switch
+m_PanningRule: word
+  Speakers, Headphones
+m_DisplayNumber: whole
+m_Brightness: decimal
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_PostFxQuality: word
+  Low, Medium, High, Ultra, XboxOne, PS4, Switch, SwitchBoost
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_AntiAliasingQuality: word
+  None, FXAA, SMAA, TAA
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_MotionBlurQuality: word
+  Off, Low, Medium, High
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_FootprintsQuality: word
+  Low, Medium, High, Ultra, XboxOne, PS4, Switch, SwitchBoost
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_Anisotropy: word
+  Off, X2, X4, X8, X16
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_LodBiasQuality: word
+  Low, Medium, High, Ultra, Fancy
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TerrainLodQuality: word
+  Low, Medium, High, Ultra
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_AmbientEffectsEnabled: switch
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_AdditionalShadowsStructuresEnabled: switch
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_AdditionalShadowsTerrainEnabled: switch
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TerrainBlendingEnabled: switch
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_MasterTextureLimit: whole
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TextureStreamingEnabled: switch
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_SceneDrawDistance: decimal
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_ShadowDrawDistance: decimal
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_TreeDrawDistance: decimal
+m_QualityLevelSettingsSerialized > m_QualityCustom > m_GroundDetailsDrawDistance: decimal
+m_FramerateCap: whole
+m_StandaloneFramerateCapEnabled: switch
+m_AutosaveMinutes: whole
+m_WolfMeterEnabled: switch
+m_ShowStoryPlayerPosition: switch
+m_HudType: word
+  Off, Contextual, AlwaysOn
+m_InvertY: switch
+m_InvertX: switch
+m_LockMouseToScreen: switch
+m_EnableGamepad: switch
+m_GamepadCameraSensitivityPercentage: decimal
+m_ReduceCameraMotion: switch
+m_LargeSubtitles: switch
+m_SwearFilterEnabled: switch
+m_MisophoniaFilterEnabled: switch
+m_SendUserReports: switch
+m_SendTelemetryData: switch
+```
 
 `keys` lists the bound actions by name, with the keyboard and mouse bindings side by side. The action and
 key names come from the game's code. The game's key screen uses different wording for some of them.
@@ -1779,12 +1845,68 @@ Left Mouse Button    | Fire, Interact
 `--all` adds every known unbound action to the action listing, with empty keyboard and mouse cells.
 `--raw` shows each map's fields, then each binding's group, position and stored fields in file order.
 It also shows bindings with unreadable IDs, which the other views identify under `Not read`.
-Choose one view per command. All settings commands are read-only.
+Choose one view per command.
 
 ```powershell
 python tld_settings.py keys $settingsFile --all
 python tld_settings.py keys $settingsFile --raw
 ```
+
+### Change an option or a keyboard binding
+
+`set-option` writes a new file. Give the path shown by `options`, or just its last name when that
+name is unique. Names and word choices accept upper or lower case. A switch takes `yes` or `no`.
+A whole number takes digits. A decimal takes digits with up to four places after an optional point.
+For example, `082.2500` becomes `82.25`, and `82` on a decimal option becomes `82.0`. The tool does
+not know the range the game accepts for a number.
+
+The invented file leaves out the HUD type. This edit puts it in the order the game writes the options.
+Choosing a value that appears to be a default also writes the field. The tool never removes it.
+
+```powershell
+python tld_settings.py set-option $settingsFile --option m_HudType --to AlwaysOn --out "$env:TEMP\option.edited"
+```
+
+```text
+Settings: settings_survival.189457, 1,870 bytes, passes the exact rebuild check
+Change:   m_HudType: (left out, put in by this edit) -> AlwaysOn
+Checked:  the edited settings rebuild exactly and differ only as shown
+Checked:  the entry table is empty
+Untested: set-option is not tested in game.
+Written:  C:\Users\you\AppData\Local\Temp\option.edited, 1,884 bytes
+SHA-256:  921515398b59b24dea8281cd534da8a5ecbb873086be1d9f3268cff817d5b115
+settings_survival.189457 itself was not changed.
+```
+
+`set-key` changes the key of one existing keyboard binding. The map stores two numbers for each key.
+The edit replaces the numbers in the original text and checks every other character. Here the new key
+also opens the inventory. The game uses shared keys for actions in different situations.
+
+```powershell
+python tld_settings.py set-key $settingsFile --action Journal --key Tab --out "$env:TEMP\key.edited"
+```
+
+```text
+Settings: settings_survival.189457, 1,870 bytes, passes the exact rebuild check
+Change:   Journal: J -> Tab
+Tab also serves Inventory. One key on several actions is normal in the game's own layout.
+Checked:  the edited settings rebuild exactly and differ only as shown
+Checked:  the entry table is empty
+Untested: set-key is not tested in game.
+Written:  C:\Users\you\AppData\Local\Temp\key.edited, 1,861 bytes
+SHA-256:  c219683348cb725c5169c2cc1bbd74b44124d3aca788eb216b271dd31557eef1
+settings_survival.189457 itself was not changed.
+```
+
+Settings written by the game have confirmed both numbers for the following keys.
+
+`A C D E F G I J K M Q S W X Y Z`, `Alpha1 Alpha2 Alpha3 Alpha4`, `Space Tab Return Escape`,
+`UpArrow DownArrow RightArrow LeftArrow`, `F5 F6` and `LeftShift LeftControl LeftAlt`.
+For every other selectable key, the element number follows the order of the game's key list and is
+unconfirmed. The edit prints a note when you choose one. If such a number is wrong, the game may
+show another key for the action, or none, so look at the key screen of the game after such an edit.
+Both `set-option` and `set-key` are **not tested in game**. Each checks the edited copy before
+writing it to a fresh output path.
 
 ## Put an edited save in place, or put a backup back
 
@@ -2194,7 +2316,9 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
 
 ## Known gaps
 
-- Survival settings support is read-only. The listing uses the action and key names in the game's code.
+- Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
+  They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
+  with a modifier key. The listing uses the action and key names in the game's code.
   Some names on the game's key screen are worded differently.
 - `region` stays blank for a scene the reader's table does not know, and for a reused
   interior (such as `TrailerC`) that no door of an outdoor zone leads to, in a save that

@@ -176,7 +176,8 @@ class SettingsTests(unittest.TestCase):
             "Options", *OPTIONS, "Keyboard: 14 bindings", "Mouse: 5 bindings",
             "Use the keys command to list the bindings.", "Kept by the game",
             "m_LastValidUtcTicks: 640778350461845367", "m_Version: 12", "m_Changelist: 189471",
-            "m_Dict: (empty record)", "CompressedSizeBytes: 2103", "31 option values listed."])
+            "m_Dict: (empty record)", "CompressedSizeBytes: 2103", "31 option values listed.",
+            "41 editable options left out. Use --all to list them."])
 
     def test_example_actions_line_for_line(self) -> None:
         self.example()
@@ -270,7 +271,7 @@ class SettingsTests(unittest.TestCase):
             "mixed[0] > levels: 1.2300, yes", "mixed[1][0]: tail", "mixed[2]: (null)",
             "inside > next > last: (empty text)", "layers[0] > shade: yes", "layers[1] > shade: no"])
         self.assertFalse(any(line.startswith("m_VsyncCount:") for line in lines))
-        self.assertEqual(lines[-1], "39 option values listed.")
+        self.assertEqual(lines[-2], "39 option values listed.")
 
     def test_missing_invalid_and_out_of_range_time_or_build(self) -> None:
         for value, time in ((None, "missing m_LastValidUtcTicks"), (Number("1.0"), "not a whole number"),
@@ -287,7 +288,7 @@ class SettingsTests(unittest.TestCase):
                 self.assertIn(time, lines[1])
                 self.assertIn("missing m_Changelist" if value is None else "m_Changelist is not a whole number",
                               lines[1])
-                self.assertEqual(lines[-1], "0 option values listed.")
+                self.assertEqual(lines[-2], "0 option values listed.")
 
     def test_unknown_names_modifiers_marks_and_numeric_sort(self) -> None:
         keys = "".join((button("52", key="291"), button("52", key="283"),
@@ -366,7 +367,7 @@ class SettingsTests(unittest.TestCase):
                     self.assertIn("keep: shown", lines)
                     self.assertTrue(any(why in line for line in lines))
                     self.assertIn(("Mouse" if field == KEYBOARD else "Keyboard") + ": 1 binding", lines)
-                    self.assertEqual(lines[-1], "1 option value listed.")
+                    self.assertEqual(lines[-2], "1 option value listed.")
 
     def test_options_counts_readable_siblings_and_keys_refuses_a_broken_map_before_output(self) -> None:
         good = device("Keyboard", button())
