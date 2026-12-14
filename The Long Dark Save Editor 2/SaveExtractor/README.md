@@ -33,16 +33,18 @@ game's own files needs `UnityPy`.
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
 | `tld_pad.py` | Lists what each control of a pad does in the game's own maps |
 | `tld_pad_data.py` | The game's maps for a standard gamepad and five named pads, from the game's data |
+| `tld_steam_layout.py` | Lists what each control does in each set of a Steam controller layout |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
 | `test_tld_mod_keys.py` | Tests for mod key listings, DLL names, matches with game bindings and the layout check |
 | `test_tld_pad.py` | Tests for the pad listing and its tables |
+| `test_tld_steam_layout.py` | Tests for reading Steam layouts and listing them by control or by action |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies or restores a save, survival profile or settings file after a checked backup |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
 | `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
 | `test_tld_apply_settings.py` | Tests for applying and restoring survival settings |
-| `tld_example_save.py` | Writes two invented saves, a survival profile, a settings file, a keypad layout and a game folder |
+| `tld_example_save.py` | Writes two invented saves, a profile, settings, two layouts and a game folder |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
 | `test_readme_examples.py` | Checks this guide's output against the invented files |
 | `ROADMAP.md` | What gets built next, in what order, and where each piece stands |
@@ -58,8 +60,8 @@ $save = "$env:TEMP\tld-example\sandbox1"
 python tld_save_edit.py items $save
 ```
 
-`tld_example_save.py` writes two invented saves, a profile, a settings file, a keypad layout and a game folder
-into a new or empty folder.
+`tld_example_save.py` writes two invented saves, a profile, a settings file, a keypad layout, a Steam layout
+and a game folder into a new or empty folder.
 
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
@@ -72,8 +74,10 @@ Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 
 SHA-256:  fdb1e19cada1f405b6ba78fd63e6f8bde18103dc9b597801520044f3a4b24143
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\keypad.json, 315 bytes
 SHA-256:  8947f6dabd45f831ba3857ea26ef6c671097f4baba7d6c2e9238398d7a8d6f5f
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\steam-layout.vdf, 7,999 bytes
+SHA-256:  d83523089d39fa0010d14f1c2478cfc9982b7b84fa2909943c22d06cf7c3fca0
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\TheLongDark, a game folder with 11 invented files
-The two saves, profile, settings file, keypad layout and game folder are invented. No game wrote them, and no game has loaded them.
+All these files are invented. No game wrote them, and no game has loaded them.
 ```
 
 - `sandbox1` is a small survival save: a character in a gas station with 24 items, a sprained
@@ -85,6 +89,8 @@ The two saves, profile, settings file, keypad layout and game folder are invente
   own settings in a separate folder, as described under [The game's settings](#the-games-settings).
 - `keypad.json` is the invented layout of a keypad with five buttons, for
   [Check the layout of a keypad](#check-the-layout-of-a-keypad).
+- `steam-layout.vdf` is an invented Steam controller layout with two sets, for
+  [What a layout of Steam does](#what-a-layout-of-steam-does).
 - `TheLongDark` is an invented game folder. Its `Mods` folder holds five JSON settings files and five
   empty files that stand in for mod DLLs. `UserData` holds the item lists for HotkeyMod's keys.
 
@@ -93,8 +99,8 @@ items are records from `tld_item_records.jsonl`, which hold an item as it was (i
 fuel, calories) and nothing that belongs to a save. No game wrote these files and no game has
 loaded them. They are for the tools here, so keep them out of the game's save folder.
 
-The outputs for saves, profiles, settings, mod keys and the keypad layout come from these invented
-files, so each example can be run as it stands. `test_readme_examples.py` runs them all and compares
+The outputs for saves, profiles, settings, mod keys and the keypad and Steam layouts come from these
+invented files, so each example can be run as it stands. `test_readme_examples.py` runs them all and compares
 what they print with this guide. `items` lists what `sandbox1` carries:
 
 ```text
@@ -2173,6 +2179,100 @@ This is the game's data. Nobody has compared the listing with a pad in the game 
 through Steam takes its layout from Steam, and the listing does not know that layout. A later version
 of the game can change its maps.
 
+## What a layout of Steam does
+
+A pad that goes through Steam takes its layout from Steam. `tld_steam_layout.py show` reads one layout
+file and lists what each control does in each set.
+
+```powershell
+python tld_steam_layout.py show "$env:TEMP\tld-example\steam-layout.vdf"
+```
+
+```text
+Steam layout: Example layout
+For: Steam Controller (controller_steamcontroller_gordon)
+Set Gameplay
+Control                          | Does
+Start                            | Inventory
+Select                           | PauseMenu
+Left bumper                      | mode shift left_trackpad 7
+Right bumper                     | Sprint
+Left grip                        | Steam CHANGE_PRESET 2 0 0
+A                                | Interact
+B                                | Crouch
+X                                | Inventory, LightSource (long press)
+Y                                | key M
+Left trigger: full pull          | AltFire
+Right trigger: full pull         | Fire
+Right trigger: soft pull         | AltFire
+Left trackpad: up                | LightSource
+Left trackpad: down              | wheel SCROLL_DOWN
+Left trackpad: up [mode shift]   | key 1
+Left trackpad: down [mode shift] | key 2
+Right trackpad                   | MouseCamera (analog)
+Right trackpad: click            | Interact
+Left stick                       | Move (analog)
+Left stick: click                | Sprint
+Set Menu, shown as Menus and backpack
+Control    | Does
+Select     | PauseMenu
+A          | Continue
+B          | Escape
+Left stick | Move (analog)
+Switched on with nothing bound: Left trigger
+This is what the file holds. Steam uses a layout only while it is the one chosen for the game and the controller.
+```
+
+Each set gives the controls a job for one part of the game. In the example, A does `Interact` in
+Gameplay and `Continue` in Menu. Steam calls the parts of a pad `switch`, `button_diamond`,
+`left_trackpad` and so on. The listing gives the common parts names such as `Left trackpad`. Switches
+and face buttons get just the control name, such as `Start` or `A`.
+
+A game action appears by name, such as `Sprint`. The words `key`, `pad`, `mouse` and `wheel` mark a
+keyboard key, a pad button, a mouse button and the mouse wheel. `Steam` marks a Steam command.
+`mode shift` switches a part to another group of bindings. `(analog)` means the movement of the part
+does the action. A plain press has no note. Here a long press of X does `LightSource`, so it gets
+`(long press)`. The rows marked `[mode shift]` give the controls while the shift is active. The listing
+leaves out groups that are switched off.
+
+With `--set Menu --by-action`, every action the layout names for Menu gets a row with the controls
+that do it. An empty cell under `Control` means no control does that action.
+
+```powershell
+python tld_steam_layout.py show "$env:TEMP\tld-example\steam-layout.vdf" --set Menu --by-action
+```
+
+```text
+Steam layout: Example layout
+For: Steam Controller (controller_steamcontroller_gordon)
+Set Menu, shown as Menus and backpack
+Action    | Control
+Move      | Left stick
+Continue  | A
+Escape    | B
+PauseMenu | Select
+This is what the file holds. Steam uses a layout only while it is the one chosen for the game and the controller.
+```
+
+On Windows, one install of Steam showed these locations in December 2026. The paths start at the folder
+where Steam is installed.
+
+| Under the Steam folder | Holds |
+|---|---|
+| `steamapps\workshop\content\241100\NUMBER\` | Downloaded layouts, including a game's official layouts |
+| `steamapps\common\Steam Controller Configs\ACCOUNT\config\configset_controller_TYPE.vdf` | Choices by game |
+| `steamapps\common\Steam Controller Configs\ACCOUNT\config\GAME\` | Layouts the player edited for that game |
+| `controller_base\templates\` | Steam's own templates |
+
+A downloaded layout is named `NUMBER_legacy.bin` or `controller_configuration.vdf`. Both are text.
+For each kind of controller, `configset_controller_TYPE.vdf` lists the chosen layout by game number.
+A game missing from that file has no chosen layout for that kind of controller. The Long Dark has the
+number 305620. Its official layouts name the sets Gameplay, Menu and InteractiveDisplay.
+
+The command does not search a Steam folder or know which layout Steam has chosen. It refuses Steam's
+older form of a layout. Nobody has compared the listing's part names with the ones the Steam client
+shows. The command reads the file and changes nothing.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -2596,7 +2696,7 @@ python -m unittest -v
 ```
 
 The tests build their own small saves, so they need no game files. One test file,
-`test_readme_examples.py`, runs the guide's commands on the example saves, profile, settings file and
+`test_readme_examples.py`, runs the guide's commands on the example saves, profile, settings file, layouts and
 game folder and compares what they print with the outputs shown here. To check your real saves as well, point
 `TLD_SAVE_DIR` at their folder first:
 
@@ -2652,6 +2752,7 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
   reads in another way is not known.
 - The pad listing shows the game's own maps of v2.61. It does not know a layout of Steam, and it has
   not been compared with a pad in the game.
+- The Steam layout listing shows one file. It does not find a game's layouts or the one Steam has chosen.
 - Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
   They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
   with a modifier key. The listing uses the action and key names in the game's code.

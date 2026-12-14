@@ -1,9 +1,9 @@
-r"""Write invented saves, a profile, settings, a keypad layout and a game folder to try the tools on.
+r"""Write invented saves, a profile, settings, keypad and Steam layouts and a game folder to try the tools on.
 
     python tld_example_save.py NEW_FOLDER
 
 NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
-sandbox1 and sandbox2, a survival profile, a settings file, a keypad layout and a game folder.
+sandbox1 and sandbox2, a survival profile, a settings file, a keypad layout, a Steam layout and a game folder.
 README.md uses these files, so each example there can be run as it stands, without a save of your own.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented.
@@ -32,6 +32,7 @@ BUILD = "189457"        # the game build that wrote the item records
 ITEM_VERSION = "5"      # the version number those records carry
 GAME_FOLDER = "TheLongDark"
 LAYOUT_FILE: str = "keypad.json"
+STEAM_LAYOUT_FILE: str = "steam-layout.vdf"
 Place = Tuple[str, str, str]
 Turn = Tuple[str, str, str, str]
 
@@ -398,6 +399,599 @@ def example_layout() -> bytes:
 '''
 
 
+def example_steam_layout() -> bytes:
+    """The invented controller layout, with tabs and LF line ends on every system."""
+    return b'''"controller_mappings"
+{
+\t"version"\t\t"3"
+\t"revision"\t\t"4"
+\t"title"\t\t"Example layout"
+\t"description"\t\t"An invented layout for the guide of tld-basecamp. No game ships it."
+\t"controller_type"\t\t"controller_steamcontroller_gordon"
+\t"actions"
+\t{
+\t\t"Gameplay"
+\t\t{
+\t\t\t"title"\t\t"#Set_Gameplay"
+\t\t\t"legacy_set"\t\t"0"
+\t\t\t"StickPadGyro"
+\t\t\t{
+\t\t\t\t"Move"
+\t\t\t\t{
+\t\t\t\t\t"title"\t\t"#Action_Move"
+\t\t\t\t\t"input_mode"\t\t"joystick_move"
+\t\t\t\t}
+\t\t\t\t"MouseCamera"
+\t\t\t\t{
+\t\t\t\t\t"title"\t\t"#Action_MouseCamera"
+\t\t\t\t\t"input_mode"\t\t"absolute_mouse"
+\t\t\t\t}
+\t\t\t}
+\t\t\t"Button"
+\t\t\t{
+\t\t\t\t"Interact"\t\t"#Action_Interact"
+\t\t\t\t"Sprint"\t\t"#Action_Sprint"
+\t\t\t\t"Crouch"\t\t"#Action_Crouch"
+\t\t\t\t"Fire"\t\t"#Action_Fire"
+\t\t\t\t"AltFire"\t\t"#Action_AltFire"
+\t\t\t\t"Inventory"\t\t"#Action_Inventory"
+\t\t\t\t"LightSource"\t\t"#Action_LightSource"
+\t\t\t\t"PauseMenu"\t\t"#Action_PauseMenu"
+\t\t\t\t"QuickSave"\t\t"#Action_QuickSave"
+\t\t\t}
+\t\t}
+\t\t"Menu"
+\t\t{
+\t\t\t"title"\t\t"#Set_Menu"
+\t\t\t"legacy_set"\t\t"0"
+\t\t\t"StickPadGyro"
+\t\t\t{
+\t\t\t\t"Move"
+\t\t\t\t{
+\t\t\t\t\t"title"\t\t"#Action_Move"
+\t\t\t\t\t"input_mode"\t\t"joystick_move"
+\t\t\t\t}
+\t\t\t}
+\t\t\t"Button"
+\t\t\t{
+\t\t\t\t"Continue"\t\t"#Action_Continue"
+\t\t\t\t"Escape"\t\t"#Action_Escape"
+\t\t\t\t"PauseMenu"\t\t"#Action_PauseMenu"
+\t\t\t}
+\t\t}
+\t}
+\t"localization"
+\t{
+\t\t"english"
+\t\t{
+\t\t\t"Set_Gameplay"\t\t"Gameplay"
+\t\t\t"Set_Menu"\t\t"Menus and backpack"
+\t\t\t"Action_Move"\t\t"Move"
+\t\t\t"Action_Interact"\t\t"Interact"
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"0"
+\t\t"mode"\t\t"four_buttons"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"button_a"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Interact, Interact, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_b"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Crouch, Crouch, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_x"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Inventory, Inventory, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t\t"Long_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay LightSource, Light, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_y"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"key_press M, Map"
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"1"
+\t\t"mode"\t\t"trigger"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"click"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay AltFire, Aim, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"2"
+\t\t"mode"\t\t"trigger"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"click"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Fire, Fire, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"edge"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay AltFire, Aim, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"3"
+\t\t"mode"\t\t"joystick_move"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"click"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Sprint, Sprint, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\t"settings"
+\t\t{
+\t\t\t"virtual_mode"\t\t"1"
+\t\t}
+\t\t"gameactions"
+\t\t{
+\t\t\t"Gameplay"\t\t"Move"
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"4"
+\t\t"mode"\t\t"absolute_mouse"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"click"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Interact, Interact, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\t"gameactions"
+\t\t{
+\t\t\t"Gameplay"\t\t"MouseCamera"
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"5"
+\t\t"mode"\t\t"switches"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"button_escape"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Inventory, Inventory, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_menu"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay PauseMenu, Pause, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"left_bumper"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"mode_shift left_trackpad 7"
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"right_bumper"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay Sprint, Sprint, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_back_left"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"controller_action CHANGE_PRESET 2 0 0, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"6"
+\t\t"mode"\t\t"dpad"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"dpad_north"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Gameplay LightSource, Light, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"dpad_south"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"mouse_wheel SCROLL_DOWN, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"7"
+\t\t"mode"\t\t"dpad"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"dpad_north"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"key_press 1, Slot 1"
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"dpad_south"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"key_press 2, Slot 2"
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"8"
+\t\t"mode"\t\t"scrollwheel"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"9"
+\t\t"mode"\t\t"four_buttons"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"button_a"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Menu Continue, Continue, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t\t"button_b"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Menu Escape, Back, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"10"
+\t\t"mode"\t\t"switches"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t\t"button_menu"
+\t\t\t{
+\t\t\t\t"activators"
+\t\t\t\t{
+\t\t\t\t\t"Full_Press"
+\t\t\t\t\t{
+\t\t\t\t\t\t"bindings"
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"binding"\t\t"game_action Menu PauseMenu, Pause, , "
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\t"disabled_activators"
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"11"
+\t\t"mode"\t\t"joystick_move"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t}
+\t\t"gameactions"
+\t\t{
+\t\t\t"Menu"\t\t"Move"
+\t\t}
+\t}
+\t"group"
+\t{
+\t\t"id"\t\t"12"
+\t\t"mode"\t\t"trigger"
+\t\t"name"\t\t""
+\t\t"description"\t\t""
+\t\t"inputs"
+\t\t{
+\t\t}
+\t}
+\t"preset"
+\t{
+\t\t"id"\t\t"0"
+\t\t"name"\t\t"Gameplay"
+\t\t"group_source_bindings"
+\t\t{
+\t\t\t"5"\t\t"switch active"
+\t\t\t"0"\t\t"button_diamond active"
+\t\t\t"1"\t\t"left_trigger active"
+\t\t\t"2"\t\t"right_trigger active"
+\t\t\t"6"\t\t"left_trackpad active"
+\t\t\t"8"\t\t"left_trackpad inactive"
+\t\t\t"7"\t\t"left_trackpad active modeshift"
+\t\t\t"4"\t\t"right_trackpad active"
+\t\t\t"3"\t\t"joystick active"
+\t\t}
+\t}
+\t"preset"
+\t{
+\t\t"id"\t\t"1"
+\t\t"name"\t\t"Menu"
+\t\t"group_source_bindings"
+\t\t{
+\t\t\t"10"\t\t"switch active"
+\t\t\t"9"\t\t"button_diamond active"
+\t\t\t"12"\t\t"left_trigger active"
+\t\t\t"11"\t\t"joystick active"
+\t\t}
+\t}
+}
+'''
+
+
 def _mod_settings(fields: Dict[str, object]) -> bytes:
     return json.dumps(fields, indent="\t").encode("utf-8-sig")
 
@@ -471,7 +1065,7 @@ def _write_files(folder: Path, files: Dict[str, bytes], written: List[Tuple[Path
 
 
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the saves, profile, settings, keypad layout and game folder into a new or empty folder.
+    """Write the saves, profile, settings, both layouts and game folder into a new or empty folder.
 
     When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
@@ -485,6 +1079,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
     made[f"profile_survival.{BUILD}"] = example_profile()
     made[f"settings_survival.{BUILD}"] = example_settings()
     made[LAYOUT_FILE] = example_layout()
+    made[STEAM_LAYOUT_FILE] = example_steam_layout()
     game = folder / GAME_FOLDER
     game_files = _game_files()
     missing: List[Path] = []
@@ -516,8 +1111,8 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write two invented survival saves, a profile, a settings file, a keypad layout "
-                    "and a game folder.")
+        description="Write two invented survival saves, a profile, a settings file, a keypad layout, "
+                    "a Steam layout and a game folder.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -536,8 +1131,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
     count = len(written) - len(top_files)
     print(f"Written:  {args.folder / GAME_FOLDER}, a game folder with {count} invented files")
-    print("The two saves, profile, settings file, keypad layout and game folder are invented. "
-          "No game wrote them, and no game has loaded them.")
+    print("All these files are invented. No game wrote them, and no game has loaded them.")
     return 0
 
 

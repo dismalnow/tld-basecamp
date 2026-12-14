@@ -35,6 +35,7 @@ import tld_save_apply as apply
 import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_settings as settings
+import tld_steam_layout as steam_layout
 
 README = Path(__file__).with_name("README.md")
 SHOWN_HOME = "C:\\Users\\you"       # how README.md writes the home folder
@@ -48,6 +49,7 @@ TOOLS: Dict[str, Callable[[Sequence[str]], int]] = {
     "tld_save_codec.py": codec.main,
     "tld_save_edit.py": edit.main,
     "tld_settings.py": settings.main,
+    "tld_steam_layout.py": steam_layout.main,
     "tld_save_apply.py": apply.main,
 }
 # One output comes from running tld_game_names.py against the game's files, outside these steps.
@@ -143,6 +145,10 @@ GUIDE: Tuple[Step, ...] = (
     # The game's own layout for a pad
     Step("python tld_pad.py layout", ALL),
     Step("python tld_pad.py layout xbox --by-action", NOTHING),
+    # The layouts that Steam keeps
+    Step('python tld_steam_layout.py show "$env:TEMP\\tld-example\\steam-layout.vdf"', ALL),
+    Step('python tld_steam_layout.py show "$env:TEMP\\tld-example\\steam-layout.vdf" '
+         '--set Menu --by-action', ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
