@@ -28,18 +28,18 @@ game's own files needs `UnityPy`.
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
 | `tld_settings.py` | Lists survival options and bindings, and writes a copy with one option or key changed |
-| `tld_mod_keys.py` | Lists mod keys, shared settings and matches with the game's keyboard and mouse |
+| `tld_mod_keys.py` | Lists mod keys, shared settings and matches with the game's keyboard and mouse, and checks the layout of a keypad against them |
 | `tld_options.py` | Fields, kinds and word choices for survival options and custom graphics settings |
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
-| `test_tld_mod_keys.py` | Tests for mod key listings, DLL names and matches with game bindings |
+| `test_tld_mod_keys.py` | Tests for mod key listings, DLL names, matches with game bindings and the layout check |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies or restores a save, survival profile or settings file after a checked backup |
 | `test_tld_save_apply.py` | Tests for `tld_save_apply.py` |
 | `test_tld_apply_profile.py` | Tests for applying and restoring a survival profile |
 | `test_tld_apply_settings.py` | Tests for applying and restoring survival settings |
-| `tld_example_save.py` | Writes two invented saves, a survival profile, a settings file and a game folder |
+| `tld_example_save.py` | Writes two invented saves, a survival profile, a settings file, a keypad layout and a game folder |
 | `test_tld_example_save.py` | Tests for `tld_example_save.py` |
 | `test_readme_examples.py` | Checks this guide's output against the invented files |
 | `ROADMAP.md` | What gets built next, in what order, and where each piece stands |
@@ -55,8 +55,8 @@ $save = "$env:TEMP\tld-example\sandbox1"
 python tld_save_edit.py items $save
 ```
 
-`tld_example_save.py` writes two invented saves, a profile, a settings file and a game folder into a
-new or empty folder.
+`tld_example_save.py` writes two invented saves, a profile, a settings file, a keypad layout and a game folder
+into a new or empty folder.
 
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
@@ -67,8 +67,10 @@ Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,870 bytes
 SHA-256:  fdb1e19cada1f405b6ba78fd63e6f8bde18103dc9b597801520044f3a4b24143
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\keypad.json, 315 bytes
+SHA-256:  8947f6dabd45f831ba3857ea26ef6c671097f4baba7d6c2e9238398d7a8d6f5f
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\TheLongDark, a game folder with 11 invented files
-The two saves, profile, settings file and game folder are invented. No game wrote them, and no game has loaded them.
+The two saves, profile, settings file, keypad layout and game folder are invented. No game wrote them, and no game has loaded them.
 ```
 
 - `sandbox1` is a small survival save: a character in a gas station with 24 items, a sprained
@@ -78,6 +80,8 @@ The two saves, profile, settings file and game folder are invented. No game wrot
 - `profile_survival.189457` holds invented feat progress shared between games.
 - `settings_survival.189457` holds invented options and keyboard and mouse bindings. The game keeps its
   own settings in a separate folder, as described under [The game's settings](#the-games-settings).
+- `keypad.json` is the invented layout of a keypad with five buttons, for
+  [Check the layout of a keypad](#check-the-layout-of-a-keypad).
 - `TheLongDark` is an invented game folder. Its `Mods` folder holds five JSON settings files and five
   empty files that stand in for mod DLLs. `UserData` holds the item lists for HotkeyMod's keys.
 
@@ -86,9 +90,9 @@ items are records from `tld_item_records.jsonl`, which hold an item as it was (i
 fuel, calories) and nothing that belongs to a save. No game wrote these files and no game has
 loaded them. They are for the tools here, so keep them out of the game's save folder.
 
-The outputs for saves, profiles, settings and mod keys come from these invented files, so each example
-can be run as it stands. `test_readme_examples.py` runs them all and compares what they print
-with this guide. `items` lists what `sandbox1` carries:
+The outputs for saves, profiles, settings, mod keys and the keypad layout come from these invented
+files, so each example can be run as it stands. `test_readme_examples.py` runs them all and compares
+what they print with this guide. `items` lists what `sandbox1` carries:
 
 ```text
 entry  item                         count  condition
@@ -2021,6 +2025,82 @@ still take part in both checks. Keys set in mod code, in `MelonPreferences.cfg`,
 folders inside `Mods` are outside the listing. A weather stage named `Clear` looks just like the key
 `Clear`. A different spelling such as `f5` is skipped.
 
+### Check the layout of a keypad
+
+A keypad with buttons of its own can send a key for each button. Its own software sets which key each
+button sends. Write that down in a layout file, and `tld_mod_keys.py layout` checks every button against
+the keys of the game and of the mods: what uses each key, a key with more than one use, a button whose
+key has no use, and the keys that are still free. The command only reads files.
+
+A layout is a JSON file in UTF-8. Keep it outside the game's folder and outside the save folder, for
+example in your Documents folder. `tld_example_save.py` writes this one:
+
+```json
+{
+  "keypad": "Example Keypad",
+  "buttons": [
+    {"button": "1", "key": "F5", "for": "save"},
+    {"button": "2", "key": "F9", "for": "load"},
+    {"button": "3", "key": "L", "for": "lantern"},
+    {"button": "4", "key": "Keypad5", "for": "spare"},
+    {"button": "5", "key": "F5", "for": "save on page 2"}
+  ]
+}
+```
+
+- `keypad` names the keypad. It can be left out.
+- `buttons` holds one object for each button, in the order the listing shows them.
+- `button` is the name of the button, as text: a number, or a few words. Each button needs a name of
+  its own.
+- `key` is the key that the button sends, spelled the way Unity spells it, as in the tables above: `F5`,
+  `Keypad7`, `LeftShift`, `Mouse3`. A button of a game pad is refused, and so is `None`.
+- `for` says what you want the button to do. It can be left out.
+
+Give the command the layout, the game's folder and your settings file. The settings file is needed:
+the uses and the free keys depend on the game's controls.
+
+```powershell
+python tld_mod_keys.py layout "$env:TEMP\tld-example\keypad.json" "$env:TEMP\tld-example\TheLongDark" --settings $settingsFile
+```
+
+```text
+Layout: Example Keypad, 5 buttons.
+Settings files: 5 in Mods, and tld_hotkeys.json in UserData.
+Button | Key     | For            | Used by
+1      | F5      | save           | Snapshot Saver saveKey; the game: F5 for QuickSave
+2      | F9      | load           | Snapshot Saver loadKey
+3      | L       | lantern        | CampLantern lightKey
+4      | Keypad5 | spare          | nothing
+5      | F5      | save on page 2 | Snapshot Saver saveKey; the game: F5 for QuickSave
+Buttons with more than one use
+1 (F5): 2 uses
+5 (F5): 2 uses
+Buttons without a use
+4 (Keypad5)
+Keys on more than one button
+F5: 1, 5
+Set by a mod that is turned off
+3 (L): TrailMarker markKey
+Free on the numpad: Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad6, Keypad7, Keypad8, Keypad9, KeypadPeriod, KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter, KeypadEquals
+Free function keys: F3, F4, F6, F7, F8, F10, F11, F12, F13, F14, F15
+Keys that a mod sets in its own code are not shown. No settings file holds them.
+```
+
+`Used by` lists the settings of mods that hold the key, and then the game's controls on it, as in the
+comparison above. Each setting of a mod counts as one use. The game counts as one use, however many of
+its actions share the key. A button with more than one use does several things at once, and a button
+without a use does nothing yet. A key can be shared on purpose: the listing says what shares it, and the
+command refuses nothing for it. Two buttons can send one key, for example on two pages of a keypad. The
+settings of a mod that is turned off are listed apart, under their own heading, and count as no use.
+
+The free keys are the keys of the numpad and the function keys `F1` to `F15` that no button, no setting
+of a mod and no control of the game uses. A key that only a mod that is turned off holds is not free
+either, so that a free key stays free when you turn that mod on.
+
+The layout holds one key for each button. A button that sends a combination such as Ctrl+S cannot be
+written in it. The command reads the layout that you write. It cannot read what the keypad's own
+software holds, and it does not know the keys that a mod sets in its code.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -2493,6 +2573,8 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
   A value such as the weather stage `Clear` can look like a key. A key spelled in another case is skipped.
   A matching DLL can fail to load. The mouse button pairing has not been tried in the game. `Mouse5`,
   `Mouse6` and game pad buttons have no matching elements in the survival settings file.
+- The layout check reads the layout that you write. It cannot read what a keypad's own software holds, and
+  a button that sends a combination of keys cannot be written in a layout.
 - Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
   They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
   with a modifier key. The listing uses the action and key names in the game's code.

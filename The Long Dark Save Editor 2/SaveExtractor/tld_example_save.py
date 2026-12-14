@@ -1,10 +1,10 @@
-r"""Write invented saves, a profile, settings and a game folder to try the tools on.
+r"""Write invented saves, a profile, settings, a keypad layout and a game folder to try the tools on.
 
     python tld_example_save.py NEW_FOLDER
 
 NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
-sandbox1 and sandbox2, a survival profile, a settings file and a game folder. README.md uses these files, so
-each example there can be run as it stands, without a save of your own.
+sandbox1 and sandbox2, a survival profile, a settings file, a keypad layout and a game folder.
+README.md uses these files, so each example there can be run as it stands, without a save of your own.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented.
 The items are records from the file of item records next to this tool, which hold an item as
@@ -31,6 +31,7 @@ from tld_save_edit import EditError
 BUILD = "189457"        # the game build that wrote the item records
 ITEM_VERSION = "5"      # the version number those records carry
 GAME_FOLDER = "TheLongDark"
+LAYOUT_FILE: str = "keypad.json"
 Place = Tuple[str, str, str]
 Turn = Tuple[str, str, str, str]
 
@@ -382,6 +383,21 @@ def example_settings() -> bytes:
     return data
 
 
+def example_layout() -> bytes:
+    """An invented keypad layout with one button to a line, as a player could write it."""
+    return b'''{
+  "keypad": "Example Keypad",
+  "buttons": [
+    {"button": "1", "key": "F5", "for": "save"},
+    {"button": "2", "key": "F9", "for": "load"},
+    {"button": "3", "key": "L", "for": "lantern"},
+    {"button": "4", "key": "Keypad5", "for": "spare"},
+    {"button": "5", "key": "F5", "for": "save on page 2"}
+  ]
+}
+'''
+
+
 def _mod_settings(fields: Dict[str, object]) -> bytes:
     return json.dumps(fields, indent="\t").encode("utf-8-sig")
 
@@ -455,7 +471,7 @@ def _write_files(folder: Path, files: Dict[str, bytes], written: List[Tuple[Path
 
 
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the saves, profile, settings and game folder into a new or empty folder.
+    """Write the saves, profile, settings, keypad layout and game folder into a new or empty folder.
 
     When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
@@ -468,6 +484,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
     made = example_saves()
     made[f"profile_survival.{BUILD}"] = example_profile()
     made[f"settings_survival.{BUILD}"] = example_settings()
+    made[LAYOUT_FILE] = example_layout()
     game = folder / GAME_FOLDER
     game_files = _game_files()
     missing: List[Path] = []
@@ -499,7 +516,8 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write two invented survival saves, a profile, a settings file and a game folder.")
+        description="Write two invented survival saves, a profile, a settings file, a keypad layout "
+                    "and a game folder.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -518,8 +536,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
     count = len(written) - len(top_files)
     print(f"Written:  {args.folder / GAME_FOLDER}, a game folder with {count} invented files")
-    print("The two saves, profile, settings file and game folder are invented. No game wrote them, "
-          "and no game has loaded them.")
+    print("The two saves, profile, settings file, keypad layout and game folder are invented. "
+          "No game wrote them, and no game has loaded them.")
     return 0
 
 

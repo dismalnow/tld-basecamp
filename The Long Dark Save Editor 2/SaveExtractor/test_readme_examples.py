@@ -3,7 +3,7 @@ r"""Tests that README.md shows what the tools print.
 Run from this folder:
     python -m unittest test_readme_examples -v
 
-GUIDE lists the commands in README.md for the invented saves, profile, settings and game folder.
+GUIDE lists the commands in README.md for the invented saves, profile, settings, keypad layout and game folder.
 The tests run them in guide order in a temporary folder that plays the home folder. They compare
 what each command prints with the output README.md shows for it. So every output in the guide is what
 the tools print for the example files, and none comes from a save of a game that somebody played.
@@ -136,6 +136,8 @@ GUIDE: Tuple[Step, ...] = (
     # The mods' keys
     Step('python tld_mod_keys.py keys "$env:TEMP\\tld-example\\TheLongDark"', ALL),
     Step('python tld_mod_keys.py keys "$env:TEMP\\tld-example\\TheLongDark" --settings $settingsFile', ALL),
+    Step('python tld_mod_keys.py layout "$env:TEMP\\tld-example\\keypad.json" '
+         '"$env:TEMP\\tld-example\\TheLongDark" --settings $settingsFile', ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
@@ -312,6 +314,10 @@ class GuideExamples(unittest.TestCase):
         for step, code, lines in self.results:
             with self.subTest(command=step.command):
                 self.assertEqual(code, 0, "\n".join(lines))
+
+    def test_the_one_json_block_is_the_invented_layout_line_for_line(self) -> None:
+        self.assertEqual(len(fenced_blocks(self.readme, "json")), 1)
+        self.assertIn("\n```json\n" + example.example_layout().decode("utf-8") + "```\n", self.readme)
 
     def test_the_guide_shows_what_each_command_prints(self) -> None:
         blocks = fenced_blocks(self.readme, "text")

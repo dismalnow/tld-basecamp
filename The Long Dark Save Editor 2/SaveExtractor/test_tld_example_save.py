@@ -3,7 +3,7 @@ r"""Tests for tld_example_save.py.
 Run from this folder:
     python -m unittest test_tld_example_save -v
 
-The example saves, profile, settings and game folder are invented. test_readme_examples.py
+The example saves, profile, settings, keypad layout and game folder are invented. test_readme_examples.py
 checks what the tools print for them against README.md.
 """
 
@@ -21,6 +21,7 @@ from typing import IO, Any, Tuple
 from unittest import mock
 
 import tld_example_save as example
+import tld_mod_keys as mod_keys
 import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_save_reader as reader
@@ -28,6 +29,17 @@ from tld_save_edit import EditError
 
 
 EMPTY_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+LAYOUT_BYTES: bytes = b'''{
+  "keypad": "Example Keypad",
+  "buttons": [
+    {"button": "1", "key": "F5", "for": "save"},
+    {"button": "2", "key": "F9", "for": "load"},
+    {"button": "3", "key": "L", "for": "lantern"},
+    {"button": "4", "key": "Keypad5", "for": "spare"},
+    {"button": "5", "key": "F5", "for": "save on page 2"}
+  ]
+}
+'''
 GAME_FILES = (
     ("Mods/CampLantern.dll", 0, EMPTY_HASH),
     ("Mods/CampLantern.json", 101, "349db28fb7fc68c497e1aca318bd221c70a1b884d4a925372ec5bffa9dd2b73a"),
@@ -155,7 +167,7 @@ class ExampleSaveTests(unittest.TestCase):
             target = Path(folder, "example")
             written = example.write_example(target)
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
-                    "settings_survival.189457": example.example_settings()}
+                    "settings_survival.189457": example.example_settings(), "keypad.json": LAYOUT_BYTES}
             names = list(made) + ["TheLongDark/" + name for name, _, _ in GAME_FILES]
             self.assertEqual([path.relative_to(target).as_posix() for path, _ in written], names)
             for path, data in written:
@@ -175,27 +187,40 @@ class ExampleSaveTests(unittest.TestCase):
                              f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
             empty = Path(folder, "empty")
             empty.mkdir()
-            self.assertEqual(len(example.write_example(empty)), 15)
+            self.assertEqual(len(example.write_example(empty)), 16)
 
     def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             code, out, err = run_main(str(target))
             lines = out.splitlines()
-            self.assertEqual((code, err, len(lines)), (0, "", 10))
+            self.assertEqual((code, err, len(lines)), (0, "", 12))
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
-                    "settings_survival.189457": example.example_settings()}
+                    "settings_survival.189457": example.example_settings(), "keypad.json": LAYOUT_BYTES}
             for index, (name, data) in enumerate(made.items()):
                 self.assertEqual(lines[2 * index], f"Written:  {target / name}, {len(data):,} bytes")
                 self.assertEqual(lines[2 * index + 1], f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-            self.assertEqual(lines[8],
+            self.assertEqual(lines[10],
                              f"Written:  {target / 'TheLongDark'}, a game folder with 11 invented files")
-            self.assertEqual(lines[9], "The two saves, profile, settings file and game folder are invented. "
-                             "No game wrote them, and no game has loaded them.")
+            self.assertEqual(lines[11], "The two saves, profile, settings file, keypad layout and game folder "
+                             "are invented. No game wrote them, and no game has loaded them.")
             code, out, err = run_main(str(target))
             self.assertEqual((code, out), (1, ""))
             self.assertTrue(err.startswith(f"Refused: the folder {target} is not empty."))
             self.assertTrue(err.endswith("Nothing was written.\n"))
+
+    def test_invented_layout_matches_its_bytes_hash_and_buttons(self) -> None:
+        data = example.example_layout()
+        self.assertEqual(example.LAYOUT_FILE, "keypad.json")
+        self.assertEqual(data, LAYOUT_BYTES)
+        self.assertEqual(len(data), 315)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "8947f6dabd45f831ba3857ea26ef6c671097f4baba7d6c2e9238398d7a8d6f5f")
+        layout = mod_keys.read_layout(data, example.LAYOUT_FILE)
+        self.assertEqual(layout.keypad, "Example Keypad")
+        self.assertEqual([(b.name, b.key, b.purpose) for b in layout.buttons], [
+            ("1", "F5", "save"), ("2", "F9", "load"), ("3", "L", "lantern"),
+            ("4", "Keypad5", "spare"), ("5", "F5", "save on page 2")])
 
     def test_invented_game_files_match_all_eleven_sizes_and_hashes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -205,7 +230,7 @@ class ExampleSaveTests(unittest.TestCase):
             self.assertEqual({p.relative_to(game).as_posix() for p in game.rglob("*")},
                              {"Mods", "UserData", *(name for name, _, _ in GAME_FILES)})
             self.assertEqual([(p.relative_to(game).as_posix(), len(data), hashlib.sha256(data).hexdigest())
-                              for p, data in written[4:]], list(GAME_FILES))
+                              for p, data in written[5:]], list(GAME_FILES))
             for name, _, digest in GAME_FILES:
                 self.assertEqual(hashlib.sha256((game / name).read_bytes()).hexdigest(), digest)
 
@@ -241,7 +266,7 @@ class ExampleSaveTests(unittest.TestCase):
                         self.assertEqual(list(target.iterdir()), [])
                     else:
                         self.assertEqual(list(root.iterdir()), [])
-                    self.assertEqual(len(example.write_example(target)), 15)
+                    self.assertEqual(len(example.write_example(target)), 16)
 
     def test_a_run_that_stops_half_way_takes_away_what_it_wrote(self) -> None:
         def no_second_file(path: Path, mode: str) -> IO[Any]:
@@ -281,6 +306,21 @@ class ExampleSaveTests(unittest.TestCase):
                 with self.assertRaisesRegex(EditError, "no space for settings"):
                     example.write_example(target)
             self.assertFalse(target.exists())
+
+    def test_layout_write_failure_cleans_up_and_allows_retry(self) -> None:
+        def no_layout(path: Path, mode: str) -> IO[Any]:
+            if path.name == "keypad.json":
+                raise OSError("no space for the layout")
+            return open(path, mode)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, "example")
+            with mock.patch.object(example, "open", no_layout, create=True):
+                expected = (f"Refused: could not write {target / 'keypad.json'}: no space for the layout\n"
+                            "Nothing was written.\n")
+                self.assertEqual(run_main(str(target)), (1, "", expected))
+            self.assertFalse(target.exists())
+            self.assertEqual(len(example.write_example(target)), 16)
 
     def test_a_file_that_does_not_read_back_is_taken_away_too(self) -> None:
         read_bytes = Path.read_bytes
