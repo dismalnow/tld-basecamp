@@ -68,6 +68,13 @@ MODIFIERS: Dict[int, str] = {
     0: "None", 1: "Control", 2: "Alt", 3: "Shift", 4: "Command",
 }
 
+# The game reads these keys in its own code, v2.61, by their key codes: each takes one kind of
+# screenshot. No key map of a settings file holds them. The labels are the game's own text, and its key
+# screen shows the three with a lock.
+FIXED_KEYS: Dict[str, str] = {
+    "F8": "Debug Screenshot", "F9": "Screenshot", "F10": "High Resolution Screenshot (HUD Disabled)",
+}
+
 # The element number follows the order of the game's key list, with Space through Escape in the
 # order observed in keyboard maps. The game wrote the pairs in CONFIRMED_KEYS by itself: they stand
 # in settings that no edit had touched, or, for T, in the binding that v2.61 added for its new action.

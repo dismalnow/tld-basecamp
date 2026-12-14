@@ -2006,6 +2006,7 @@ On more than one setting
 Q: QuickHands dropKey, QuickHandsContainers openAllKey
 Also on a key or button of the game
 F5: Snapshot Saver saveKey; the game: F5 for QuickSave
+F9: Snapshot Saver loadKey; the game: F9 for Screenshot, fixed in its code
 LeftShift: QuickHands bulkKey; the game: LeftShift for Sprint
 Mouse0: CampLantern aimButton; the game: Left Mouse Button for Fire, Interact
 2 settings of a mod that is turned off are listed, and no check counts them.
@@ -2018,6 +2019,12 @@ game pad button, `Mouse5` or `Mouse6`, a separate line counts the distinct butto
 survival settings file has no game pad map or elements for those two mouse buttons. The comparison pairs
 `Mouse0` through `Mouse4` with the left, right, middle, fourth and fifth buttons. That pairing follows
 the two sets of names and has yet to be tested in the game.
+
+The game also reads three keys in its own code, whatever a settings file holds: `F8`, `F9` and `F10`.
+Each takes one kind of screenshot. No settings file holds them, and the game's key screen shows them with
+a lock. The comparison counts them as keys of the game and marks them `fixed in its code`. The three were
+found in the game's code, v2.61, at the places where it asks for a key by its number. A key that the game
+reads in another way is not known to the comparison.
 
 After the comparison, the same notes as in `tld_settings.py keys` identify unread game bindings and
 disabled maps. For mod settings, `Not read` gives the file or field and the reason. Other readable settings
@@ -2068,12 +2075,13 @@ Layout: Example Keypad, 5 buttons.
 Settings files: 5 in Mods, and tld_hotkeys.json in UserData.
 Button | Key     | For            | Used by
 1      | F5      | save           | Snapshot Saver saveKey; the game: F5 for QuickSave
-2      | F9      | load           | Snapshot Saver loadKey
+2      | F9      | load           | Snapshot Saver loadKey; the game: F9 for Screenshot, fixed in its code
 3      | L       | lantern        | CampLantern lightKey
 4      | Keypad5 | spare          | nothing
 5      | F5      | save on page 2 | Snapshot Saver saveKey; the game: F5 for QuickSave
 Buttons with more than one use
 1 (F5): 2 uses
+2 (F9): 2 uses
 5 (F5): 2 uses
 Buttons without a use
 4 (Keypad5)
@@ -2082,7 +2090,8 @@ F5: 1, 5
 Set by a mod that is turned off
 3 (L): TrailMarker markKey
 Free on the numpad: Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad6, Keypad7, Keypad8, Keypad9, KeypadPeriod, KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter, KeypadEquals
-Free function keys: F3, F4, F6, F7, F8, F10, F11, F12, F13, F14, F15
+Free function keys: F3, F4, F6, F7, F11, F12, F13, F14, F15
+Never free: F8, F9, F10. The game reads them in its own code.
 Keys that a mod sets in its own code are not shown. No settings file holds them.
 ```
 
@@ -2095,7 +2104,9 @@ settings of a mod that is turned off are listed apart, under their own heading, 
 
 The free keys are the keys of the numpad and the function keys `F1` to `F15` that no button, no setting
 of a mod and no control of the game uses. A key that only a mod that is turned off holds is not free
-either, so that a free key stays free when you turn that mod on.
+either, so that a free key stays free when you turn that mod on. The three keys that the game reads in
+its own code are never free, and a button on one of them counts the game as a use: button 2 above loads
+a snapshot and takes a screenshot at the same press.
 
 The layout holds one key for each button. A button that sends a combination such as Ctrl+S cannot be
 written in it. The command reads the layout that you write. It cannot read what the keypad's own
@@ -2575,6 +2586,9 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
   `Mouse6` and game pad buttons have no matching elements in the survival settings file.
 - The layout check reads the layout that you write. It cannot read what a keypad's own software holds, and
   a button that sends a combination of keys cannot be written in a layout.
+- Of the keys that the game reads in its own code, the comparison and the layout check know three: `F8`,
+  `F9` and `F10`, found in the code of v2.61 where it asks for a key by its number. A key that the game
+  reads in another way is not known.
 - Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
   They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
   with a modifier key. The listing uses the action and key names in the game's code.

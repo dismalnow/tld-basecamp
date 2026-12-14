@@ -18,7 +18,7 @@ import tld_example_save as example
 import tld_mod_keys as mod_keys
 import tld_settings as settings
 from test_tld_settings import KEYBOARD, MOUSE, button, device
-from tld_keys import KEY_CODES
+from tld_keys import FIXED_KEYS, KEY_CODES
 from tld_save_codec import DecodedSave, JsonValue, encode_save
 from tld_save_edit import EditError
 
@@ -51,6 +51,8 @@ NUMPAD: List[str] = [f"Keypad{i}" for i in range(10)] + [
     "KeypadPeriod", "KeypadDivide", "KeypadMultiply", "KeypadMinus", "KeypadPlus", "KeypadEnter",
     "KeypadEquals"]
 FUNCTION_KEYS: List[str] = [f"F{i}" for i in range(1, 16)]
+FIXED = "Never free: F8, F9, F10. The game reads them in its own code."
+SHOTS = {key: f"the game: {key} for {label}, fixed in its code" for key, label in FIXED_KEYS.items()}
 
 
 def command(main: Callable[[Sequence[str]], int], args: Sequence[str]) -> Tuple[int, str, str]:
@@ -122,6 +124,7 @@ class ModKeysTests(unittest.TestCase):
         self.assertEqual(self.listing(), EXAMPLE_TABLE + [HINT, off, LAST])
         self.assertEqual(self.listing(True), EXAMPLE_TABLE + [
             GAME, "F5: Snapshot Saver saveKey; the game: F5 for QuickSave",
+            "F9: Snapshot Saver loadKey; the game: F9 for Screenshot, fixed in its code",
             "LeftShift: QuickHands bulkKey; the game: LeftShift for Sprint",
             "Mouse0: CampLantern aimButton; the game: Left Mouse Button for Fire, Interact",
             off, ONE_PAD, LAST])
@@ -158,11 +161,11 @@ class ModKeysTests(unittest.TestCase):
         self.assertEqual([row[2] for row in rows(self.listing())], names)
 
     def test_dll_names_order_and_disabled_rows(self) -> None:
-        self.put("Bird's Nest.json", {"dial": "F9", "extra": "F10"})
+        self.put("Bird's Nest.json", {"dial": "F11", "extra": "F12"})
         self.put("Kit2.json", {"second": "J"})
         self.put("Kit10.json", {"first": "J"})
-        self.put("Kit3.json", {"switch": "F9"})
-        self.put("Kit10Tins.json", {"latch": "F9"})
+        self.put("Kit3.json", {"switch": "F11"})
+        self.put("Kit10Tins.json", {"latch": "F11"})
         for name in ("Bird.s.Nest.DLL", "Bird_s_Nest.dll", "Bird's Nest.dllBAK", "Kit2.DlL.disabled",
                      "Kit2.dllBAK", "Kit10.dllBAK", "Kit3.dllBAK", "Kit3.Dll", "Kit10Tins.zz"):
             (self.mods / name).write_bytes(b"")
@@ -171,7 +174,7 @@ class ModKeysTests(unittest.TestCase):
             ("Bird's Nest", "Bird.s.Nest.DLL"), ("Bird's Nest", "Bird.s.Nest.DLL"),
             ("Kit2", "Kit2.DlL.disabled, turned off"), ("Kit3", "Kit3.Dll"),
             ("Kit10", "Kit10.dllBAK, turned off"), ("Kit10Tins", "none of this name")])
-        self.assertIn("F9: Bird's Nest dial, Kit3 switch, Kit10Tins latch", lines)
+        self.assertIn("F11: Bird's Nest dial, Kit3 switch, Kit10Tins latch", lines)
         self.assertIn(NOGAME, lines)
         self.assertIn("2 settings of a mod that is turned off are listed, and no check counts them.", lines)
         self.assertFalse(any(line.startswith("J:") for line in lines))
@@ -346,17 +349,17 @@ class ModKeysTests(unittest.TestCase):
             "Layout: Example Keypad, 5 buttons.", EXAMPLE_TABLE[0],
             "Button | Key     | For            | Used by",
             "1      | F5      | save           | Snapshot Saver saveKey; the game: F5 for QuickSave",
-            "2      | F9      | load           | Snapshot Saver loadKey",
+            "2      | F9      | load           | Snapshot Saver loadKey; " + SHOTS["F9"],
             "3      | L       | lantern        | CampLantern lightKey",
             "4      | Keypad5 | spare          | nothing",
             "5      | F5      | save on page 2 | Snapshot Saver saveKey; the game: F5 for QuickSave",
-            "Buttons with more than one use", "1 (F5): 2 uses", "5 (F5): 2 uses",
+            "Buttons with more than one use", "1 (F5): 2 uses", "2 (F9): 2 uses", "5 (F5): 2 uses",
             "Buttons without a use", "4 (Keypad5)", "Keys on more than one button", "F5: 1, 5",
             "Set by a mod that is turned off", "3 (L): TrailMarker markKey",
             "Free on the numpad: Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad6, Keypad7, Keypad8, "
             "Keypad9, KeypadPeriod, KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter, "
             "KeypadEquals",
-            "Free function keys: F3, F4, F6, F7, F8, F10, F11, F12, F13, F14, F15", LAST])
+            "Free function keys: F3, F4, F6, F7, F11, F12, F13, F14, F15", FIXED, LAST])
 
     def test_layout_counts_settings_separately_and_game_controls_as_one_use(self) -> None:
         self.put("Slate10.json", {"turn": "J"})
@@ -435,10 +438,43 @@ class ModKeysTests(unittest.TestCase):
             "Set by a mod that is turned off", "3 (Keypad9): Ledge2 only",
             "Free on the numpad: Keypad0, Keypad5, Keypad6, Keypad7, Keypad8, KeypadPeriod, "
             "KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter, KeypadEquals",
-            "Free function keys: F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15", LAST])
+            "Free function keys: F5, F6, F7, F11, F12, F13, F14, F15", FIXED, LAST])
         self.set_buttons(*NUMPAD, *FUNCTION_KEYS)
-        self.assertEqual(self.layout_lines()[-3:], ["No key of the numpad is free.", "No function key is free.",
-                                                    LAST])
+        self.assertEqual(self.layout_lines()[-4:], ["No key of the numpad is free.", "No function key is free.",
+                                                    FIXED, LAST])
+
+    def test_keys_fixed_in_the_game_count_as_its_controls_in_both_views(self) -> None:
+        self.assertEqual(FIXED_KEYS, {"F8": "Debug Screenshot", "F9": "Screenshot",
+                                      "F10": "High Resolution Screenshot (HUD Disabled)"})
+        self.assertLessEqual(set(FIXED_KEYS), set(FUNCTION_KEYS))
+        self.put("Flint.json", {"spark": "F8", "glow": "F9", "plain": "F7"})
+        self.put("Flint2.json", {"wide": "F10"})
+        self.maps([device("Keyboard", button("93", key="290"))], [device("Mouse")])
+        self.assertEqual(self.listing()[-2:], [HINT, LAST])
+        lines = self.listing(True)
+        self.assertEqual(lines[lines.index(GAME):], [
+            GAME, "F8: Flint spark; " + SHOTS["F8"],
+            "F9: Flint glow; the game: F9 for QuickSave; F9 for Screenshot, fixed in its code",
+            "F10: Flint2 wide; " + SHOTS["F10"], LAST])
+        self.set_buttons("F7", "F8", "F9", "F10")
+        lines = self.layout_lines()
+        self.assertEqual([row[3] for row in rows(lines)], [
+            "Flint plain", "Flint spark; " + SHOTS["F8"],
+            "Flint glow; the game: F9 for QuickSave; F9 for Screenshot, fixed in its code",
+            "Flint2 wide; " + SHOTS["F10"]])
+        self.assertEqual(lines[lines.index("Buttons with more than one use"):], [
+            "Buttons with more than one use", "2 (F8): 2 uses", "3 (F9): 2 uses", "4 (F10): 2 uses",
+            "Every button has a use.", "No key is on more than one button.",
+            "Free on the numpad: " + ", ".join(NUMPAD),
+            "Free function keys: F1, F2, F3, F4, F5, F6, F11, F12, F13, F14, F15", FIXED, LAST])
+        self.put("Flint.json", {})
+        self.put("Flint2.json", {})
+        self.maps([device("Keyboard")], [device("Mouse")])
+        self.assertEqual(self.listing(True)[-2:], [NOGAME, LAST])
+        lines = self.layout_lines()
+        self.assertEqual([row[3] for row in rows(lines)], ["nothing", SHOTS["F8"], SHOTS["F9"], SHOTS["F10"]])
+        self.assertEqual(lines[lines.index("No button has more than one use."):][:3], [
+            "No button has more than one use.", "Buttons without a use", "1 (F7)"])
 
     def test_empty_layout_and_optional_names(self) -> None:
         self.maps([device("Keyboard")], [device("Mouse")])
@@ -450,7 +486,8 @@ class ModKeysTests(unittest.TestCase):
                     "The layout holds no button.", "No button has more than one use.",
                     "Every button has a use.", "No key is on more than one button.",
                     "Free on the numpad: " + ", ".join(NUMPAD),
-                    "Free function keys: " + ", ".join(FUNCTION_KEYS), LAST])
+                    "Free function keys: " + ", ".join(k for k in FUNCTION_KEYS if k not in FIXED_KEYS),
+                    FIXED, LAST])
 
     def test_layout_preserves_written_names_purposes_and_keys_with_or_without_a_bom(self) -> None:
         data = {"keypad": " My keypad ", "buttons": [

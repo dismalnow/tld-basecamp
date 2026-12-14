@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import DefaultDict, Dict, FrozenSet, Iterator, List, Optional, Sequence, Set, Tuple
 
-from tld_keys import KEY_CODES
+from tld_keys import FIXED_KEYS, KEY_CODES
 from tld_save_codec import Number
 from tld_save_edit import EditError
 from tld_settings import Binding, controls_by_key, format_table, natural_order, read_key_bindings
@@ -296,6 +296,8 @@ def _game_controls(bindings: Sequence[Binding]) -> Dict[str, List[str]]:
         key = MOUSE_BUTTONS.get(control.code) if control.mouse else KEY_CODES.get(control.code)
         if key is not None:
             controls[key].append(f"{control.name} for {actions}")
+    for key, label in FIXED_KEYS.items():
+        controls[key].append(f"{key} for {label}, fixed in its code")
     return controls
 
 
@@ -411,6 +413,7 @@ def _layout_listing(layout: Layout, mods: ModListing, bindings: Sequence[Binding
                                  (_FUNCTION_KEYS, "Free function keys: ", "No function key is free.")):
         free = [key for key in group if key not in occupied]
         lines.append(heading + ", ".join(free) if free else none)
+    lines.append(f"Never free: {', '.join(FIXED_KEYS)}. The game reads them in its own code.")
     lines.extend(notes)
     lines.extend(_closing(list(buttons_by_key), mods.unread))
     return lines
