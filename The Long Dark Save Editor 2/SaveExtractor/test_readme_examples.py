@@ -3,10 +3,10 @@ r"""Tests that README.md shows what the tools print.
 Run from this folder:
     python -m unittest test_readme_examples -v
 
-GUIDE lists the commands in README.md for the invented saves, profile, settings, keypad layout and game folder.
+GUIDE lists the commands in README.md for the invented files and the game's own pad maps.
 The tests run them in guide order in a temporary folder that plays the home folder. They compare
 what each command prints with the output README.md shows for it. So every output in the guide is what
-the tools print for the example files, and none comes from a save of a game that somebody played.
+the tools print for the example files or pad maps, and none comes from a save of a game that somebody played.
 
 When a test here fails after a change to what a tool prints, its message holds the new output.
 Put that into README.md in place of the old one.
@@ -29,6 +29,7 @@ from unittest import mock
 
 import tld_example_save as example
 import tld_mod_keys as mod_keys
+import tld_pad as pad
 import tld_profile as profile
 import tld_save_apply as apply
 import tld_save_codec as codec
@@ -42,13 +43,14 @@ NO_GAME = ["explorer.exe", "python.exe"]
 TOOLS: Dict[str, Callable[[Sequence[str]], int]] = {
     "tld_example_save.py": example.main,
     "tld_mod_keys.py": mod_keys.main,
+    "tld_pad.py": pad.main,
     "tld_profile.py": profile.main,
     "tld_save_codec.py": codec.main,
     "tld_save_edit.py": edit.main,
     "tld_settings.py": settings.main,
     "tld_save_apply.py": apply.main,
 }
-# The one output in the guide that no save is behind: tld_game_names.py reads it from the game's own files.
+# One output comes from running tld_game_names.py against the game's files, outside these steps.
 FROM_THE_GAME = "Game version: 2.60 189457 S. Parts read: base, DLC01, DLC02."
 
 ALL = "all"             # README.md shows everything the command prints
@@ -138,6 +140,9 @@ GUIDE: Tuple[Step, ...] = (
     Step('python tld_mod_keys.py keys "$env:TEMP\\tld-example\\TheLongDark" --settings $settingsFile', ALL),
     Step('python tld_mod_keys.py layout "$env:TEMP\\tld-example\\keypad.json" '
          '"$env:TEMP\\tld-example\\TheLongDark" --settings $settingsFile', ALL),
+    # The game's own layout for a pad
+    Step("python tld_pad.py layout", ALL),
+    Step("python tld_pad.py layout xbox --by-action", NOTHING),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,

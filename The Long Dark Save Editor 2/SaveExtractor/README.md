@@ -31,8 +31,11 @@ game's own files needs `UnityPy`.
 | `tld_mod_keys.py` | Lists mod keys, shared settings and matches with the game's keyboard and mouse, and checks the layout of a keypad against them |
 | `tld_options.py` | Fields, kinds and word choices for survival options and custom graphics settings |
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
+| `tld_pad.py` | Lists what each control of a pad does in the game's own maps |
+| `tld_pad_data.py` | The game's maps for a standard gamepad and five named pads, from the game's data |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
 | `test_tld_mod_keys.py` | Tests for mod key listings, DLL names, matches with game bindings and the layout check |
+| `test_tld_pad.py` | Tests for the pad listing and its tables |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
 | `tld_save_apply.py` | Applies or restores a save, survival profile or settings file after a checked backup |
@@ -2112,6 +2115,64 @@ The layout holds one key for each button. A button that sends a combination such
 written in it. The command reads the layout that you write. It cannot read what the keypad's own
 software holds, and it does not know the keys that a mod sets in its code.
 
+## The game's own layout for a pad
+
+The game keeps a map for a pad in its own data: which actions each stick, trigger and button does. A
+settings file holds no such map. `tld_pad.py layout` lists it. The command reads no file: the maps are
+in `tld_pad_data.py`, taken from the game's data, v2.61.
+
+```powershell
+python tld_pad.py layout
+```
+
+```text
+The game's own layout for a pad, game v2.61.
+Pad: Xbox One Controller, on the map for a standard gamepad.
+Control            | Actions
+Left Stick X       | Move_Horizontal, Menu_Primary_MoveHorizontal
+Left Stick Y       | Move_Vertical, Menu_Primary_MoveVertical, Scroll
+Right Stick X      | Camera_Horizontal
+Right Stick Y      | Camera_Vertical
+A                  | Continue, Interact, Inventory_Equip, PickUp, SaveJournal, FlyModeAcceptPlacement, Struggle_Tap
+B                  | PutBack, Escape, Holster, FlyModeCancelPlacement
+X                  | Reload, Delete, BuyNow, FlyModeToggleCoords, Equip, Inventory_Examine, ShowStatsScreen, Overwrite, FeedFire_TakeTorch, ResetAllTimeStats, Options_Confirm, Carry, HarvestCharcoal, Map_World, Menu_HinterlandMailingList
+Y                  | Inventory_Drop, ShowAccountPicker, Inventory, FlyModeLockOrientation, Rename, Menu_ToolSelect, Quarter, OpenMap
+Left Shoulder      | FlyModeMoveDown, OpenRadial, Inventory_FilterLeft, RotateCounterClockwise
+Left Trigger       | FlyModeMoveSlow, AltFire, Container_SelectLeftTable, TabLeft
+Right Shoulder     | Sprint, Inventory_FilterRight, FlyModeMoveUp, RotateClockwise
+Right Trigger      | Fire, FlyModeMoveFast, Container_SelectRightTable, TabRight
+View               | PauseMenu
+Menu               | ActionsPanel, Journal
+Left Stick Button  | FlyModeToggleEnabled1, Inventory_Sort, AutoWalk
+Right Stick Button | FlyModeToggleEnabled2, Crouch, Inventory_AddToSatchel, Menu_SkyboundInsiders, SafehouseCustomize
+D-Pad Up           | LightSource, Menu_Secondary_MoveUp
+D-Pad Right        | Weapon, Menu_Secondary_MoveRight
+D-Pad Down         | Decoy, Menu_Secondary_MoveDown
+D-Pad Left         | StartFire, Menu_Secondary_MoveLeft
+Without an action: Guide
+22 known actions have no control on this pad: Mouse_Horizontal, Mouse_Vertical, Compass, QuickSelectSlot1, QuickSelectSlot2, QuickSelectSlot3, QuickSelectSlot4, Up, Down, Left, Right, SafeCrackLeft, SafeCrackRight, Clothing, FirstAid, QuickSave, QuickLoad, Interact_ScrollDown, Interact_ScrollUp, Crafting, Cooking, TrainStatus
+A settings file holds no map for a pad. This is what a pad does when it reaches the game without a layout of Steam.
+```
+
+Without a name the listing is for an Xbox One controller. The game has one map for a standard
+gamepad, which many pads fit, and the listing gives its controls the names of the pad you ask for:
+`xbox` or `xbox360`. `gamepad` shows the same map under the names of the game's input library. Five
+pads have a map of their own: `dualshock4`, `dualsense`, `joycons`, `switch` and `procontroller`.
+
+A control can do several actions, each in its own place: in play, in a menu, in the backpack. The
+names of the actions are those of `tld_settings.py keys`. `Without an action` names the controls that
+the map gives nothing to do, and the line after it names the actions that no control of the pad does.
+
+To look an action up, list by action. Every known action gets a row, with the control that does it:
+
+```powershell
+python tld_pad.py layout xbox --by-action
+```
+
+This is the game's data. Nobody has compared the listing with a pad in the game yet. A pad that goes
+through Steam takes its layout from Steam, and the listing does not know that layout. A later version
+of the game can change its maps.
+
 ## Put an edited save in place, or put a backup back
 
 `tld_save_apply.py` is the only tool here that changes a save file. `apply` puts a file
@@ -2589,6 +2650,8 @@ skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skippe
 - Of the keys that the game reads in its own code, the comparison and the layout check know three: `F8`,
   `F9` and `F10`, found in the code of v2.61 where it asks for a key by its number. A key that the game
   reads in another way is not known.
+- The pad listing shows the game's own maps of v2.61. It does not know a layout of Steam, and it has
+  not been compared with a pad in the game.
 - Survival settings edits cover numeric options, switches, word choices and existing keyboard bindings.
   They cannot edit text options or mouse bindings, add a binding to an unbound action, or change a binding
   with a modifier key. The listing uses the action and key names in the game's code.
