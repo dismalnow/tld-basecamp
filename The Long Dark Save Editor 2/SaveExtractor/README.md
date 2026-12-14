@@ -33,10 +33,12 @@ game's own files needs `UnityPy`.
 | `tld_keys.py` | Action, key, mouse and modifier names for survival bindings |
 | `tld_pad.py` | Lists what each control of a pad does in the game's own maps |
 | `tld_pad_data.py` | The game's maps for a standard gamepad and five named pads, from the game's data |
+| `tld_pad_game.py` | Reads those maps from an installed game and compares them with the tables. Needs `UnityPy` |
 | `tld_steam_layout.py` | Lists what each control does in each set of a Steam controller layout |
 | `test_tld_settings.py` | Tests for the settings listings and binding names |
 | `test_tld_mod_keys.py` | Tests for mod key listings, DLL names, matches with game bindings and the layout check |
 | `test_tld_pad.py` | Tests for the pad listing and its tables |
+| `test_tld_pad_game.py` | Tests for the comparison of the pad tables with an installed game |
 | `test_tld_steam_layout.py` | Tests for reading Steam layouts and listing them by control or by action |
 | `test_tld_settings_edit.py` | Checks the option and key tables, edits, refusals and exact rebuild proofs |
 | `tld_item_records.jsonl` | The item records that `add-item` and `catalog` read: one inventory entry for each of 432 kinds of item, without the values that belong to a save. `build-records` made it |
@@ -2179,6 +2181,16 @@ This is the game's data. Nobody has compared the listing with a pad in the game 
 through Steam takes its layout from Steam, and the listing does not know that layout. A later version
 of the game can change its maps.
 
+After an update of the game, compare the tables with the installed game: `tld_pad.py check`, with
+`--game-dir` and the game folder after it. The command needs the package `UnityPy`, as
+`tld_game_names.py check` does, and it only reads. The game folder is the one that holds `tld.exe`.
+Without `--game-dir` it comes from the environment variable `TLD_GAME_DIR`. The command prints the game's version, how many maps and actions it read,
+and a note for every part of the game's data that it passed over. Then it prints every difference
+from `tld_pad_data.py` and from the actions in `tld_keys.py`, or one line that says the game's maps
+and actions are the ones in the tables. It ends with exit code 0 only when everything was read and
+nothing differs. The tables were read from game v2.61, and against that version the command finds no
+difference.
+
 ## What a layout of Steam does
 
 A pad that goes through Steam takes its layout from Steam. `tld_steam_layout.py show` reads one layout
@@ -2724,8 +2736,8 @@ they are skipped, and the run still ends with `OK`. They never reach the wiki: a
 answers in its place, and the report goes to a temporary folder.
 
 The tests for `tld_game_names.py` need neither the game nor `UnityPy`. They build a small
-game folder with a catalog in the game's format, and a stand-in plays the package. Six more
-tests read a real game folder. They run when `TLD_GAME_DIR` names that folder and `UnityPy`
+game folder with a catalog in the game's format, and a stand-in plays the package. The tests
+for `tld_pad_game.py` work the same way. Seven more tests read a real game folder. They run when `TLD_GAME_DIR` names that folder and `UnityPy`
 is installed, and they only read:
 
 ```powershell
@@ -2737,7 +2749,7 @@ GitHub runs the same tests on every pull request and on every push to `master`, 
 Windows and Linux with Python 3.9 through 3.14. The workflow is
 `.github/workflows/tests.yml` at the top of the repository. It installs `requests` for
 the wiki helper's tests. It has no real saves, so the checks that need `TLD_SAVE_DIR` are
-skipped there, and no game, so the six tests that need `TLD_GAME_DIR` are skipped too.
+skipped there, and no game, so the seven tests that need `TLD_GAME_DIR` are skipped too.
 
 ## Known gaps
 

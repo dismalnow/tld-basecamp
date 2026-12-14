@@ -3,6 +3,7 @@
 import argparse
 import sys
 from collections import defaultdict
+from pathlib import Path
 from typing import DefaultDict, Dict, List, Optional, Sequence, Tuple
 
 import tld_pad_data as data
@@ -73,7 +74,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     layout.add_argument("pad", nargs="?", choices=PADS, default=DEFAULT_PAD, metavar="PAD",
                         help=f"the pad to list ({', '.join(PADS)}). The default is {DEFAULT_PAD}")
     layout.add_argument("--by-action", action="store_true", help="list each action and the controls that do it")
+    check = commands.add_parser("check",
+                                help="compare the tables with an installed game. Needs the package UnityPy")
+    check.add_argument("--game-dir", type=Path, metavar="FOLDER",
+                       help="the folder that holds tld.exe. Without it: the folder that TLD_GAME_DIR names")
     args = parser.parse_args(argv)
+    if args.command == "check":
+        import tld_pad_game  # only this command reads files, and it needs a package that the listing does not
+        return tld_pad_game.main_check(args.game_dir)
     for line in layout_lines(args.pad, args.by_action):
         print(line)
     return 0
