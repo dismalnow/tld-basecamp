@@ -43,7 +43,7 @@ BOUND = (
 )
 SHARED = ["On more than one action", "This is normal. The game uses these actions in different situations.",
           "E: Interact, PickUp", "R: Reload, Rename", "Left Mouse Button: Fire, Interact"]
-UNBOUND = "79 known actions have no binding."
+UNBOUND = "80 known actions have no binding."
 BY_KEY = (("A", "Left"), ("D", "Right"), ("E", "Interact, PickUp"), ("Escape", "PauseMenu"),
           ("F5", "QuickSave"), ("J", "Journal"), ("LeftControl", "Crouch"), ("LeftShift", "Sprint"),
           ("R", "Reload, Rename"), ("S", "Down"), ("Tab", "Inventory"), ("W", "Up"),
@@ -89,8 +89,9 @@ class TableTests(unittest.TestCase):
     def test_reference_numbers_names_and_gaps(self) -> None:
         import tld_keys as keys
         for mapping, count, samples in (
-                (keys.ACTIONS, 97, {0: "Move_Horizontal", 27: "Menu_Primary_MoveVertical",
-                                    69: "ResetAllTimeStats", 97: "Scroll", 107: "SafehouseCustomize"}),
+                (keys.ACTIONS, 98, {0: "Move_Horizontal", 27: "Menu_Primary_MoveVertical",
+                                    69: "ResetAllTimeStats", 97: "Scroll", 107: "SafehouseCustomize",
+                                    108: "TrainStatus"}),
                 (keys.KEY_CODES, 132, {0: "None", 34: "DoubleQuote", 97: "A", 102: "F",
                                        271: "KeypadEnter", 291: "F10", 319: "Menu"})):
             self.assertEqual(len(mapping), count)
@@ -289,6 +290,12 @@ class SettingsTests(unittest.TestCase):
                 self.assertIn("missing m_Changelist" if value is None else "m_Changelist is not a whole number",
                               lines[1])
                 self.assertEqual(lines[-2], "0 option values listed.")
+
+    def test_the_action_that_v2_61_added_is_listed_by_its_name(self) -> None:
+        self.put({"m_Dict": {}, KEYBOARD: [device("Keyboard", button("108", "20", "116"))],
+                  MOUSE: [device("Mouse")]})
+        expected = table(("Action", "ID", "Keyboard", "Mouse"), (("TrainStatus", "108", "T", ""),))
+        self.assertEqual(self.lines("keys")[:len(expected)], expected)
 
     def test_unknown_names_modifiers_marks_and_numeric_sort(self) -> None:
         keys = "".join((button("52", key="291"), button("52", key="283"),

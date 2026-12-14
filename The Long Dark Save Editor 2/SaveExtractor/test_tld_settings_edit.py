@@ -101,7 +101,7 @@ m_GroundDetailsDensity decimal
 """
 LEVELS = ("Low Medium High Ultra Fancy XboxOne PS4 Switch SwitchBoost Custom XboxOneX PS4Pro "
           "XboxSeries PS5 XboxSeriesS")
-CONFIRMED = ("A C D E F G I J K M Q S W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape "
+CONFIRMED = ("A C D E F G I J K M Q S T W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape "
              "UpArrow DownArrow RightArrow LeftArrow F5 F6 LeftShift LeftControl LeftAlt").split()
 TESTED = ("R", "LeftBracket", "Keypad5")
 CUSTOM_PATH = QUALITY + " > m_QualityCustom"
@@ -447,6 +447,26 @@ class SettingsEdits(unittest.TestCase):
                 listing = self.call("keys", path=self.output)[1]
                 self.assertRegex(listing, rf"Interact\s+\| 6\s+\| {name}\s+\| Left Mouse Button")
                 self.output.unlink()
+
+    def test_the_action_that_v2_61_added_moves_by_its_name_and_t_is_confirmed(self) -> None:
+        added = codec.decode_save(self.original)
+        # The game binds the new action to T: one more binding at the end of the map, shaped like the others.
+        quick_save = re.search(r"<ActionElementMap>(?:(?!</ActionElementMap>).)*?<actionId>93</actionId>.*?"
+                               r"</ActionElementMap>", added.slot[KEYBOARD][0], flags=re.S).group(0)
+        train = quick_save.replace("<actionId>93<", "<actionId>108<")
+        train = train.replace("<elementIdentifierId>102<", "<elementIdentifierId>20<")
+        train = train.replace("<keyboardKeyCode>286<", "<keyboardKeyCode>116<")
+        added.slot[KEYBOARD] = [added.slot[KEYBOARD][0].replace("</buttonMaps>", train + "</buttonMaps>")]
+        self.source.write_bytes(codec.encode_save(added))
+        out = self.edit("trainstatus", "F12", "set-key")
+        self.assertIn("unconfirmed", out.lower())
+        self.assertRegex(self.call("keys", path=self.output)[1], r"TrainStatus\s+\| 108\s+\| F12\s+\|")
+        self.source.write_bytes(self.output.read_bytes())
+        self.output.unlink()
+        out = self.edit("TrainStatus", "t", "set-key")
+        self.assertNotIn("unconfirmed", out.lower())
+        after = codec.decode_save(self.output.read_bytes())
+        self.assertEqual(after.slot[KEYBOARD], added.slot[KEYBOARD])
 
     def test_key_names_and_binding_refusals(self) -> None:
         for action, key, words in (("Jornal", "S", ("Journal",)), ("Journal", "Escap", ("Escape",)),

@@ -1823,7 +1823,7 @@ This is normal. The game uses these actions in different situations.
 E: Interact, PickUp
 R: Reload, Rename
 Left Mouse Button: Fire, Interact
-79 known actions have no binding. Use --all to list them.
+80 known actions have no binding. Use --all to list them.
 ```
 
 Use `--by-key` to look up a key, button or axis and see every action it serves. A modifier is part of
@@ -1911,7 +1911,7 @@ settings_survival.189457 itself was not changed.
 
 Settings written by the game have confirmed both numbers for the following keys.
 
-`A C D E F G I J K M Q S W X Y Z`, `Alpha1 Alpha2 Alpha3 Alpha4`, `Space Tab Return Escape`,
+`A C D E F G I J K M Q S T W X Y Z`, `Alpha1 Alpha2 Alpha3 Alpha4`, `Space Tab Return Escape`,
 `UpArrow DownArrow RightArrow LeftArrow`, `F5 F6` and `LeftShift LeftControl LeftAlt`.
 Three more keys were tested in the game, v2.60, after an edit had written them: `R`, `LeftBracket` and
 `Keypad5`. For every other selectable key, the element number follows the order of the game's key list

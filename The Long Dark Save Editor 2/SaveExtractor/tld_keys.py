@@ -3,6 +3,7 @@
 from typing import Dict, FrozenSet
 
 # The actions, the key codes and the modifiers are the numbers and names in the game's own code, v2.60.
+# TrainStatus is the one action that v2.61 added.
 # The numbers of the mouse elements were read in settings files that the game wrote, from the actions bound
 # to them. Mouse Button 3, Mouse Button 4 and Mouse Button 5 are the names on the game's key screen for
 # 5, 6 and 7. The names for 0 to 4 are plain descriptions.
@@ -31,6 +32,7 @@ ACTIONS: Dict[int, str] = {
     94: "QuickLoad", 95: "Menu_HinterlandMailingList", 96: "Menu_SkyboundInsiders", 97: "Scroll",
     98: "Interact_ScrollDown", 99: "Interact_ScrollUp", 100: "AutoWalk", 102: "RotateClockwise",
     103: "RotateCounterClockwise", 105: "Crafting", 106: "Cooking", 107: "SafehouseCustomize",
+    108: "TrainStatus",
 }
 
 KEY_CODES: Dict[int, str] = {
@@ -68,7 +70,7 @@ MODIFIERS: Dict[int, str] = {
 
 # The element number follows the order of the game's key list, with Space through Escape in the
 # order observed in keyboard maps. The game wrote the pairs in CONFIRMED_KEYS by itself: they stand
-# in settings that no edit had touched.
+# in settings that no edit had touched, or, for T, in the binding that v2.61 added for its new action.
 _ELEMENT_ORDER = (
     "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z Alpha0 Alpha1 Alpha2 Alpha3 Alpha4 Alpha5 "
     "Alpha6 Alpha7 Alpha8 Alpha9 Keypad0 Keypad1 Keypad2 Keypad3 Keypad4 Keypad5 Keypad6 Keypad7 Keypad8 "
@@ -82,7 +84,7 @@ _ELEMENT_ORDER = (
 )
 ELEMENT_IDS: Dict[str, int] = {name: i for i, name in enumerate(_ELEMENT_ORDER.split(), 1)}
 CONFIRMED_KEYS: FrozenSet[str] = frozenset((
-    "A C D E F G I J K M Q S W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape UpArrow "
+    "A C D E F G I J K M Q S T W X Y Z Alpha1 Alpha2 Alpha3 Alpha4 Space Tab Return Escape UpArrow "
     "DownArrow RightArrow LeftArrow F5 F6 LeftShift LeftControl LeftAlt"
 ).split())
 # An edit wrote the pairs in TESTED_KEYS. The game then showed each key on its key screen, the key did
