@@ -24,6 +24,9 @@ game's own files needs `UnityPy`.
 | `tld_save_edit.py` | Changes a save and writes the result to a new file. One value of one inventory item: its count, its condition, the liquid it holds, the calories left in it, or the rounds loaded in it. Or the condition of every inventory item at once. Or one item taken out of the inventory, or another one of an item added to it, or an item added that the inventory does not hold, from a file of item records or from another save. Or the player's own values: condition, calories, and the bars for thirst, fatigue and cold. Or the points of one skill. Or an end to hypothermia, sprains and burns. Or the place where the character stands. Its `build-records` and `catalog` commands make and list a file of item records |
 | `test_tld_save_edit.py` | Tests for `tld_save_edit.py` |
 | `test_tld_game_feats.py` | Tests for the save editor's `feats` and `set-feats` commands |
+| `tld_trader.py` | Reports the Trader's trust, offers, talks and trade under way in a save |
+| `tld_trader_data.py` | The game's limits, unlocks and goods for the Trader |
+| `test_tld_trader.py` | Tests for the Trader's tables and reports |
 | `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
 | `tld_feats.py` | The names and counter limits of the survival feats |
 | `test_tld_profile.py` | Tests for the profile listing and edits |
@@ -68,8 +71,8 @@ a game folder and a Steam folder into a new or empty folder.
 ```text
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox1, 6,606 bytes
 SHA-256:  75286b5b1e45aeddb664f9cebbb7e6655cf88d9d57e9d4d0b34649ba315595c1
-Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 3,466 bytes
-SHA-256:  153a7449ebf655d5897833d2efcd6c3c97c6693acaff86733e113d0c34abf683
+Written:  C:\Users\you\AppData\Local\Temp\tld-example\sandbox2, 5,499 bytes
+SHA-256:  985cbc610ce322b8d71700b15a85e0c779bc8a716e1b425a6424dfe79aed61ea
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\profile_survival.189457, 1,045 bytes
 SHA-256:  0c1cf54a5b2e0286b35ee1c799d07cd30c947c6818bf7d61b39b0cba91ea518b
 Written:  C:\Users\you\AppData\Local\Temp\tld-example\settings_survival.189457, 1,870 bytes
@@ -353,7 +356,7 @@ game: allow about a second per save. For the example folder the tool prints:
 
 ```text
 sandbox1        6,606 bytes    3 entries      111 documents  IDENTICAL
-sandbox2        3,466 bytes    3 entries       56 documents  IDENTICAL
+sandbox2        5,499 bytes    3 entries       56 documents  IDENTICAL
 2 of 2 saves rebuild byte for byte.
 ```
 
@@ -1456,6 +1459,120 @@ Things to know about moving:
   one number. Use 0.
 - A number with a minus sign and an exponent can be taken for an option. Write it after an
   equals sign: `--y=-1.1920929E-07`.
+
+## The Trader
+
+The `global` entry of a survival save can hold `m_TraderSerialized`, a JSON object with the Trader's
+trust, offers, talks and any trade under way. The second invented save has offers and a trade to read.
+
+```powershell
+$donor = "$env:TEMP\tld-example\sandbox2"
+python tld_trader.py report $donor
+```
+
+```text
+The Trader in sandbox2. Limits and unlocks are those of the game v2.61 191146.
+what                                  | value | in the save
+switched on                           | yes   | m_SystemEnabled true
+trust                                 | 64    | m_CurrentTrust 64
+highest trust so far                  | 70    | m_HighestTrust 70
+canceled trades                       | 1     | m_NumCancelledTrades 1
+contacts in this aurora               | 1     | m_ContactsThisAurora 1
+last aurora that was counted          | 4     | m_LastAuroraNum 4
+time stamp of the last finished trade | 96.5  | m_TimeLastTradeComplete 96.5
+has interrupted the passing of time   | yes   | m_HasInterruptedPlayerPassingTime true
+The game keeps the trust between -100 and 500.
+Next type of exchange: ClothingLegs, at 100 trust.
+Next improvement: MoreRareExchanges, at 250 trust.
+Types of exchange that are open from the start: Ammo, Blueprints, Books, ClothingOther, CookingOil, Flour, Food1, Lights, Recipes, RevolverAmmoBox, RifleAmmoBox, Salt.
+Types of exchange that this save has opened: Food2.
+Improvements that this save has: none.
+Talks: 2 had, 3 opened.
+Offers in this aurora: 3
+  Salt: 1 x Salt (GEAR_SaltBag), at most 3 in one trade
+    price:         3 kg from the category "Any Raw Animal or Raw Fish meat", 1 L of potable water
+    cheaper price: 2 kg from the category "Any Raw Animal or Raw Fish meat", 0.5 L of potable water
+  RifleAmmoBox: 1 x Rifle Ammunition (GEAR_RifleAmmoBox), at most 10 in one trade
+    price:         4 from the category "Any Cured Hides", 4.5 L of potable water, 6 x Ptarmigan Down (GEAR_PtarmiganFeathers)
+    cheaper price: 2 from the category "Any Cured Hides", 3 L of potable water, 4 x Ptarmigan Down (GEAR_PtarmiganFeathers)
+  ClothingOther: 1 x Work Boots (GEAR_WorkBoots), at most 1 in one trade
+    price:         1 L of kerosene, 2 x Replacement Fuse (GEAR_Fuse)
+    cheaper price: 0.5 L of kerosene, 1 x Replacement Fuse (GEAR_Fuse)
+Special requests: none
+A trade is under way with 1 exchange: the exchange box is in Coastal Highway (CoastalRegion).
+  state: Open (m_TradeState is left out, which means Open)
+  Salt: 1 x Salt (GEAR_SaltBag), at most 3 in one trade
+    price:         3 kg from the category "Any Raw Animal or Raw Fish meat", 1 L of potable water
+    items in the exchange box for it: 0
+The Trader takes an item at 50% condition or better.
+```
+
+The first table gives each value and the field it came from. An integer marked `is left out` counts as zero.
+When `m_SystemEnabled` is left out, the Trader is switched off. The last row shows the game's field
+`m_HasInterruptedPlayerPassingTime` as the save holds it. Its name is all that this guide knows about it.
+The next lines show what lies ahead at the current trust. Separate lines list what is always available and
+what this save has actually opened.
+
+The limits and thresholds in `tld_trader_data.py` come from the game's own files for v2.61. Saves from
+another version may follow different numbers. The trust ranges from -100 to 500.
+
+| Trust | Types of exchange |
+|---:|---|
+| 50 | Food2 |
+| 100 | ClothingLegs |
+| 150 | Food3 |
+| 200 | ClothingTorso |
+| 300 | Tools (common and rare) |
+| 400 | Medicine |
+| 500 | Weapons |
+| 550 | SpecialRequestGroup1, SpecialRequestGroup2, SpecialRequestGroup3, SpecialRequestGroup4 |
+
+The last four types have a threshold above the maximum. Trust alone cannot open them.
+
+| Trust | Improvement |
+|---:|---|
+| 250 | MoreRareExchanges |
+| 350 | CheaperPrice |
+| 450 | MoreRareExchanges |
+
+Read an offer from the reward down to its price. In the example, one bag of salt costs 3 kg of raw meat
+and 1 L of potable water. `CheaperPrice` lowers that to 2 kg and 0.5 L. Up to three salt exchanges fit
+in one trade. Special requests follow the offers. A trade under way names its exchange box and its state,
+lists the agreed exchanges and counts the entries already in the box for each. The state is one of the
+game's own names, `Open`, `Closed` or `Completed`, and a save leaves `Open` out.
+
+Prices use kilograms and liters. The four wanted-item types used by the v2.61 exchanges are an item by
+count, a category by count or weight, and a liquid by volume. The reader also gives `GearWeight` in
+kilograms. For `Powder`, `Calories`, `CategoryCalories`, `BurnHours` and `BurnDays` it prints the game's
+type name and stored numbers. Exchange types, improvements and talks use the game's internal names.
+The report does not say when the Trader can be reached.
+
+With `--talks` the same report ends with the talks already had, followed by the talks opened.
+A stored trust threshold appears beside the talk it belongs to.
+
+```powershell
+python tld_trader.py report $donor --talks
+```
+
+```text
+Talks had: 2
+  Trader_MenuFlow_TraderIntro
+  Trader_MenuFlow_WhoAreYou
+Talks opened: 3
+  Trader_MenuFlow_WhoAreYou
+  Trader_Conversation_Neutral_Where
+  Trader_RequestMission_Help, from 100 trust
+```
+
+The first invented save has no Trader record. The command gives the reason and exits with code 1.
+
+```powershell
+python tld_trader.py report $save
+```
+
+```text
+Refused: C:\Users\you\AppData\Local\Temp\tld-example\sandbox1: the entry global holds no m_TraderSerialized, so this save has no record of the Trader
+```
 
 ## Feats in the profile
 
@@ -2789,6 +2906,9 @@ skipped there, and no game, so the seven tests that need `TLD_GAME_DIR` are skip
 
 ## Known gaps
 
+- The Trader report uses metric units and the game's internal names for exchanges, improvements and talks.
+  It formats the four wanted-item types used in v2.61 and weights for individual gear. Five other types
+  show their names and stored numbers. The report does not tell when the Trader can be reached.
 - The mod key listing skips keys set in code, `MelonPreferences.cfg` and files below the top of `Mods`.
   A value such as the weather stage `Clear` can look like a key. A key spelled in another case is skipped.
   A matching DLL can fail to load. The mouse button pairing has not been tried in the game. `Mouse5`,

@@ -215,6 +215,77 @@ def _scene_with_a_locker(place: Place) -> Dict[str, JsonValue]:
     }
 
 
+_POTABLE_WATER: str = "ee84a2e67c4c34f139368b6c21b44216"
+_PTARMIGAN_DOWN: str = "a19980035a051384f947e8ea44731387"
+
+
+def _wanted_item(kind: str, goods: str, quantity: str) -> Dict[str, JsonValue]:
+    """One wanted item, including the unrelated fields that the game writes for that type."""
+    item: Dict[str, JsonValue] = {}
+    if kind != "GearAmount":
+        item["m_ExchangeItemType"] = kind
+    item.update({"m_GearItemData": _PTARMIGAN_DOWN, "m_ItemCategory": "e4abb03f915b9334f9d1e13f1fca665b",
+                 "m_PowderType": "", "m_LiquidType": "", "m_Amount": Number("2"),
+                 "m_Weight": Number("-1294967296")})
+    if kind == "CategoryWeight":
+        item.update({"m_ItemCategory": goods, "m_Weight": Number(quantity), "IsWeight": True})
+    elif kind == "CategoryAmount":
+        item.update({"m_ItemCategory": goods, "m_Amount": Number(quantity), "m_Weight": Number("705032704")})
+    elif kind == "Liquid":
+        item.update({"m_LiquidType": goods, "m_LiquidVolume": Number(quantity)})
+    elif kind == "GearAmount":
+        item.update({"m_GearItemData": goods, "m_LiquidType": _POTABLE_WATER, "m_Amount": Number(quantity),
+                     "m_LiquidVolume": Number("1000000000")})
+    else:
+        raise EditError(f"the example has no price for an item of type {kind}")
+    return item
+
+
+def _exchange(name: str, description: str, gained: str, limit: str,
+              prices: Sequence[Tuple[str, str, str, str]]) -> Dict[str, JsonValue]:
+    return {
+        "m_Description": {"m_LocalizationID": description}, "m_MaxExchangeInSingleTrade": Number(limit),
+        "m_GainedItem": gained, "m_GainedItemAmount": Number("1"),
+        "m_UnlockedExchanges": [], "m_UnlockedConversations": [],
+        "m_ExchangeItems": [_wanted_item(kind, goods, full) for kind, goods, full, _ in prices],
+        "m_CheapExchangeItems": [_wanted_item(kind, goods, cheap) for kind, goods, _, cheap in prices],
+        "m_TradeExchangeName": name,
+    }
+
+
+def _trader_record() -> Dict[str, JsonValue]:
+    meat = "473132e5ce883ab4eb72fb53594b7190"
+    hides = "d4cbecc3ac5fef14bb982e380ee992da"
+    kerosene = "095871882a4a44fbab401411f1165c05"
+    fuse = "2f3277c3f9f89134ab81e260a8fa07de"
+    salt = _exchange("Salt", "GAMEPLAY_SaltDescription", "b8437071e8471e04a94d16849995a081", "3", [
+        ("CategoryWeight", meat, "3000000000", "2000000000"),
+        ("Liquid", _POTABLE_WATER, "1000000000", "500000000")])
+    rifle_ammo = "b077bbe3815612345a39da9a3518c642"
+    ammo = _exchange("RifleAmmoBox", "GAMEPLAY_RifleAmmoBoxDescription", rifle_ammo, "10", [
+        ("CategoryAmount", hides, "4", "2"), ("Liquid", _POTABLE_WATER, "4500000000", "3000000000"),
+        ("GearAmount", _PTARMIGAN_DOWN, "6", "4")])
+    work_boots = "aa8d7c8447ff75a4a97c3467d4242dfb"
+    boots = _exchange("ClothingOther", "GAMEPLAY_WorkBootsDescription", work_boots, "1", [
+        ("Liquid", kerosene, "1000000000", "500000000"), ("GearAmount", fuse, "2", "1")])
+    active = {key: value for key, value in salt.items() if key != "m_CheapExchangeItems"}
+    return {
+        "m_SystemEnabled": True, "m_CurrentTrust": Number("64"), "m_HighestTrust": Number("70"),
+        "m_NumCancelledTrades": Number("1"), "m_ContactsThisAurora": Number("1"),
+        "m_TimeLastTradeComplete": Number("96.5"), "m_HasInterruptedPlayerPassingTime": True,
+        "m_UnlockedExchangeNames": ["Food2"],
+        "m_UnlockedConversations": [{"m_ConversationName": "Trader_MenuFlow_WhoAreYou"},
+                                    {"m_ConversationName": "Trader_Conversation_Neutral_Where"},
+                                    {"m_ConversationName": "Trader_RequestMission_Help",
+                                     "m_TrustThreshold": Number("100")}],
+        "m_ConversationsHad": ["Trader_MenuFlow_TraderIntro", "Trader_MenuFlow_WhoAreYou"],
+        "m_UnlockedTraderImprovements": [], "m_LastAuroraNum": Number("4"),
+        "m_AvailableExchangesThisAurora": [salt, ammo, boots], "m_SpecialRequests": [],
+        "m_ActiveTrade": {"m_ExchangeBoxScene": "CoastalRegion",
+                          "m_ExchangeStates": [{"m_Exchange": active, "m_ExchangedItems": []}]},
+    }
+
+
 def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
     """The two example saves, by file name. The same bytes on every run."""
     records = edit.load_item_records(records_file or edit.ITEM_RECORDS_FILE).entries
@@ -266,7 +337,7 @@ def example_saves(records_file: Optional[Path] = None) -> Dict[str, bytes]:
         records={**_player_records("88.25", "2210.5", "12.75", "30.5"),
                  "m_SkillsManagerSerialized": _skill_records({"Firestarting": "40", "Rifle": "6"}),
                  "m_FeatsEnabledSerialized": NestedJson({"m_FeatsEnabledThisSandbox": []}),
-                 **_affliction_records(sprained_ankle=False)},
+                 **_affliction_records(sprained_ankle=False), "m_TraderSerialized": _trader_record()},
         scene_document={"m_GearManagerSerialized": NestedJson({"m_SerializedItems": []})})
     second = carry(second, "GEAR_KeroseneLampB", "GEAR_Hatchet", "GEAR_Bow", "GEAR_Stick", "GEAR_FlareA",
                    "GEAR_Mittens")

@@ -26,6 +26,7 @@ import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_save_reader as reader
 import tld_steam_layout as steam
+import tld_trader_data as trader_data
 from tld_save_edit import EditError
 
 
@@ -119,6 +120,43 @@ class ExampleSaveTests(unittest.TestCase):
         position = edit.read_position(self.first)
         self.assertEqual((position.scene, position.stored, position.held),
                          ("QuonsetGasStation", ("4.713862", "0.0274658", "-2.385127"), None))
+
+    def test_only_the_second_save_gains_the_trader_record(self) -> None:
+        self.assertEqual(hashlib.sha256(self.saves["sandbox1"]).hexdigest(),
+                         "75286b5b1e45aeddb664f9cebbb7e6655cf88d9d57e9d4d0b34649ba315595c1")
+        self.assertNotIn("m_TraderSerialized", self.first.entries["global"])
+        record = self.second.entries["global"]["m_TraderSerialized"]
+        self.assertIsInstance(record, dict)
+        self.assertEqual(list(record), [
+            "m_SystemEnabled", "m_CurrentTrust", "m_HighestTrust", "m_NumCancelledTrades",
+            "m_ContactsThisAurora", "m_TimeLastTradeComplete", "m_HasInterruptedPlayerPassingTime",
+            "m_UnlockedExchangeNames", "m_UnlockedConversations", "m_ConversationsHad",
+            "m_UnlockedTraderImprovements", "m_LastAuroraNum", "m_AvailableExchangesThisAurora",
+            "m_SpecialRequests", "m_ActiveTrade"])
+        self.assertIs(record["m_HasInterruptedPlayerPassingTime"], True)
+        offers = record["m_AvailableExchangesThisAurora"]
+        for offer in offers:
+            self.assertEqual(list(offer), [
+                "m_Description", "m_MaxExchangeInSingleTrade", "m_GainedItem", "m_GainedItemAmount",
+                "m_UnlockedExchanges", "m_UnlockedConversations", "m_ExchangeItems", "m_CheapExchangeItems",
+                "m_TradeExchangeName"])
+            self.assertIn(offer["m_GainedItem"], trader_data.GOODS)
+            for price in (offer["m_ExchangeItems"], offer["m_CheapExchangeItems"]):
+                for item in price:
+                    for key in ("m_GearItemData", "m_ItemCategory", "m_PowderType", "m_LiquidType"):
+                        if item[key]:
+                            self.assertIn(item[key], trader_data.GOODS)
+        meat, water = offers[0]["m_ExchangeItems"]
+        hides, _, down = offers[1]["m_ExchangeItems"]
+        self.assertIs(meat["IsWeight"], True)
+        self.assertEqual(water["m_Weight"], codec.Number("-1294967296"))
+        self.assertEqual(hides["m_Weight"], codec.Number("705032704"))
+        self.assertNotIn("m_ExchangeItemType", down)
+        self.assertEqual(down["m_LiquidVolume"], codec.Number("1000000000"))
+        trade = record["m_ActiveTrade"]
+        self.assertEqual(trade, {"m_ExchangeBoxScene": "CoastalRegion", "m_ExchangeStates": [{
+            "m_Exchange": {key: value for key, value in offers[0].items() if key != "m_CheapExchangeItems"},
+            "m_ExchangedItems": []}]})
 
     def test_the_burned_torch_holds_what_is_left_of_its_ninety_minutes(self) -> None:
         torch = edit._gear_of(edit._inventory_items(self.first)[20])

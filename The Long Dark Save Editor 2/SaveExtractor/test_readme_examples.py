@@ -36,6 +36,7 @@ import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_settings as settings
 import tld_steam_layout as steam_layout
+import tld_trader as trader
 
 README = Path(__file__).with_name("README.md")
 SHOWN_HOME = "C:\\Users\\you"       # how README.md writes the home folder
@@ -50,6 +51,7 @@ TOOLS: Dict[str, Callable[[Sequence[str]], int]] = {
     "tld_save_edit.py": edit.main,
     "tld_settings.py": settings.main,
     "tld_steam_layout.py": steam_layout.main,
+    "tld_trader.py": trader.main,
     "tld_save_apply.py": apply.main,
 }
 # One output comes from running tld_game_names.py against the game's files, outside these steps.
@@ -58,6 +60,7 @@ FROM_THE_GAME = "Game version: 2.60 189457 S. Parts read: base, DLC01, DLC02."
 ALL = "all"             # README.md shows everything the command prints
 PART = "part"           # README.md shows some of the lines
 LEFT_OUT = "Left out of this file"  # options --all repeats the stored values before this heading
+TALKS = "Talks had:"    # report --talks repeats the full report before the talk names
 NOTHING = "nothing"     # README.md shows the command without its output
 
 
@@ -65,6 +68,7 @@ class Step(NamedTuple):
     command: str                        # the line as README.md has it
     shows: str                          # how much of the output README.md shows
     clock: Optional[datetime] = None    # for apply and restore: the time that names the backup
+    exit_code: int = 0
 
 
 EDITED = '--out "$env:TEMP\\sandbox1.edited"'
@@ -116,6 +120,10 @@ GUIDE: Tuple[Step, ...] = (
     # Move the character
     Step("python tld_save_edit.py position $save", ALL),
     Step(f"python tld_save_edit.py set-position $save --x 3.5 --y 0.0274658 --z -1.25 {EDITED}", ALL),
+    # The Trader
+    Step("python tld_trader.py report $donor", ALL),
+    Step("python tld_trader.py report $donor --talks", TALKS),
+    Step("python tld_trader.py report $save", ALL, exit_code=1),
     # Feats in the profile
     Step("python tld_profile.py feats $profileFile", ALL),
     Step(f"python tld_profile.py set-feat $profileFile --feat FireMaster --to 73 {PROFILE_OUT}", ALL),
@@ -292,6 +300,8 @@ class GuideExamples(unittest.TestCase):
         lines = cls.shown(console.getvalue())
         if step.shows == LEFT_OUT and LEFT_OUT in lines:
             lines = lines[lines.index(LEFT_OUT):]
+        if step.shows == TALKS:
+            lines = lines[next((i for i, line in enumerate(lines) if line.startswith(TALKS)), len(lines)):]
         return code, lines
 
     @classmethod
@@ -327,10 +337,10 @@ class GuideExamples(unittest.TestCase):
                           and "$env:LOCALAPPDATA" not in line}
         self.assertEqual(sorted(on_the_example - {step.command for step in GUIDE}), [])
 
-    def test_every_command_ends_without_an_error(self) -> None:
+    def test_every_command_returns_its_expected_exit_code(self) -> None:
         for step, code, lines in self.results:
             with self.subTest(command=step.command):
-                self.assertEqual(code, 0, "\n".join(lines))
+                self.assertEqual(code, step.exit_code, "\n".join(lines))
 
     def test_the_one_json_block_is_the_invented_layout_line_for_line(self) -> None:
         self.assertEqual(len(fenced_blocks(self.readme, "json")), 1)
@@ -340,7 +350,7 @@ class GuideExamples(unittest.TestCase):
         blocks = fenced_blocks(self.readme, "text")
         for step, _, lines in self.results:
             with self.subTest(command=step.command):
-                if step.shows in (ALL, LEFT_OUT) and lines not in blocks:
+                if step.shows in (ALL, LEFT_OUT, TALKS) and lines not in blocks:
                     closest = max(blocks, key=lambda block: difflib.SequenceMatcher(a=block, b=lines).ratio())
                     self.assertEqual("\n".join(closest), "\n".join(lines),
                                      "README.md does not show what this command prints. The second text is "
@@ -350,7 +360,7 @@ class GuideExamples(unittest.TestCase):
                                     "README.md shows no line of what this command prints:\n" + "\n".join(lines))
 
     def test_every_output_in_the_guide_is_one_of_the_example_saves(self) -> None:
-        whole = [lines for step, _, lines in self.results if step.shows in (ALL, LEFT_OUT)]
+        whole = [lines for step, _, lines in self.results if step.shows in (ALL, LEFT_OUT, TALKS)]
         parts = [lines for step, _, lines in self.results if step.shows == PART]
         other = [block[0] for block in fenced_blocks(self.readme, "text")
                  if block not in whole and not any(all(line in lines for line in block) for lines in parts)]
