@@ -1,4 +1,4 @@
-"""List what a controller layout of Steam does: each control of each action set."""
+"""List what a controller layout of Steam does, and find the layouts of the game in a folder of Steam."""
 
 import argparse
 import codecs
@@ -15,6 +15,16 @@ from tld_settings import format_table
 Block = List[Tuple[str, Any]]
 
 TOP_KEY = "controller_mappings"
+# Where a Steam folder keeps layouts, seen on one install of Steam on Windows: the layouts it downloaded, the
+# files that say which layout is chosen for which game, and its own templates.
+DOWNLOADS = Path("steamapps", "workshop", "content", "241100")
+CHOICES = Path("steamapps", "common", "Steam Controller Configs")
+TEMPLATES = Path("controller_base", "templates")
+CHOICE_KEY = "controller_config"
+CHOICE_PREFIX = "configset_"
+# The Long Dark in Steam, and the sets of actions that its own layouts name.
+GAME_NUMBER = "305620"
+GAME_SETS = ("gameplay", "menu", "interactivedisplay")
 NO_NAME = "(no name)"
 CONTROLLERS: Dict[str, str] = {
     "controller_steamcontroller_gordon": "Steam Controller",
@@ -306,6 +316,107 @@ def layout_lines(mappings: Block, only_set: Optional[str] = None, by_action: boo
     return lines
 
 
+def _controller(kind: str) -> str:
+    return f"{CONTROLLERS[kind.lower()]} ({kind})" if kind.lower() in CONTROLLERS else kind
+
+
+def _files(folder: Path) -> List[Path]:
+    """Return the files of a folder in the order of their names, or nothing when it cannot be listed."""
+    try:
+        return sorted(path for path in folder.iterdir() if path.is_file())
+    except OSError:
+        return []
+
+
+def _by_number(path: Path) -> Tuple[int, int, str]:
+    """Order folders that are named by a number as numbers, and before any folder with another name."""
+    name = path.name
+    return (0, int(name), name) if name.isascii() and name.isdigit() else (1, 0, name)
+
+
+def _folders(folder: Path) -> List[Path]:
+    """Return the folders of a folder, those named by a number in the order of the numbers."""
+    try:
+        return sorted((path for path in folder.iterdir() if path.is_dir()), key=_by_number)
+    except OSError:
+        return []
+
+
+def _layout_of(path: Path) -> Optional[Block]:
+    """Return the layout that a file holds, or None when it is no layout that this tool lists."""
+    try:
+        return read_layout(path.read_bytes())
+    except (OSError, LayoutError):
+        return None
+
+
+def _is_of_game(mappings: Block, game: str) -> bool:
+    """Say whether a layout names the game: by the game's number in its address, or by the game's sets."""
+    if re.search(rf"://{re.escape(game)}(?!\d)", _text(mappings, "url")):
+        return True
+    sets = {name.lower() for actions in _blocks(mappings, "actions") for name, _ in actions}
+    return game == GAME_NUMBER and all(name in sets for name in GAME_SETS)
+
+
+def _choices(steam_dir: Path, game: str) -> Tuple[List[Tuple[str, ...]], List[str], List[str]]:
+    """Return the rows of chosen layouts, the layouts that the player edited, and what could not be read."""
+    rows: List[Tuple[str, ...]] = []
+    edited: List[str] = []
+    unread: List[str] = []
+    for account in _folders(steam_dir / CHOICES):
+        for path in _files(account / "config"):
+            if not path.name.lower().startswith(CHOICE_PREFIX) or path.suffix.lower() != ".vdf":
+                continue
+            name = path.stem[len(CHOICE_PREFIX):]
+            try:
+                root = parse_keyvalues(path.read_bytes().decode("utf-8-sig"))
+            except (OSError, UnicodeDecodeError, LayoutError) as error:
+                unread.append(f"{path}: {error}")
+                continue
+            chosen = [f"{key} {value}" for games in _blocks(root, CHOICE_KEY)
+                      for entry in _blocks(games, game.lower())
+                      for key, value in entry if isinstance(value, str)]
+            rows.append((account.name, _controller(name), ", ".join(chosen) or "none"))
+        edited.extend(str(path) for path in _files(account / "config" / game))
+    return rows, edited, unread
+
+
+def find_lines(steam_dir: Path, game: str = GAME_NUMBER) -> List[str]:
+    """Return what a folder of Steam holds for one game: the chosen layouts and the layouts of the game."""
+    if not steam_dir.is_dir():
+        raise LayoutError("it is not a folder. Name the folder where Steam is installed, the one that holds "
+                          "steamapps")
+    lines = [f"Steam folder: {steam_dir}", f"Game: {game}"]
+    rows, edited, unread = _choices(steam_dir, game)
+    if rows:
+        lines.append("Which layout is chosen for the game, by the files of each account:")
+        lines.extend(format_table(("Account", "For", "Chosen"), rows))
+        if any(row[2] == "none" for row in rows):
+            lines.append("none: Steam then uses the default of the game for that controller. These files do "
+                         "not say which layout that is.")
+    else:
+        lines.append(f"No file under {CHOICES} says which layout is chosen.")
+    for path in edited:
+        lines.append(f"Edited by the player for this game: {path}")
+    found: List[Tuple[str, ...]] = []
+    for folder in _folders(steam_dir / DOWNLOADS):
+        for path in _files(folder):
+            mappings = _layout_of(path)
+            if mappings is not None and _is_of_game(mappings, game):
+                found.append((folder.name, _controller(_text(mappings, "controller_type")),
+                              _english(mappings, _text(mappings, "title")) or "(no title)",
+                              _text(mappings, "revision"), str(path)))
+    if found:
+        lines.append("Layouts of the game among the downloaded ones:")
+        lines.extend(format_table(("Number", "For", "Title", "Revision", "File"), found))
+    else:
+        lines.append(f"No layout under {DOWNLOADS} names the game.")
+    lines.extend(f"Could not be read: {text}" for text in unread)
+    lines.append("List a layout with: show FILE. A chosen entry names a downloaded layout by its number "
+                 f"(workshop), or a template of Steam under {TEMPLATES} (template).")
+    return lines
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -314,7 +425,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     show.add_argument("--set", dest="only_set", metavar="NAME", help="list this set only, for example Gameplay")
     show.add_argument("--by-action", action="store_true",
                       help="list every action that the layout names, with the controls that do it")
+    find = commands.add_parser("find",
+                               help="find the layouts of the game in the folder where Steam is installed")
+    find.add_argument("steam", type=Path, metavar="STEAM_FOLDER", help="the folder that holds steamapps")
+    find.add_argument("--game", default=GAME_NUMBER, metavar="NUMBER",
+                      help=f"the number of the game in Steam. Without it: {GAME_NUMBER}, The Long Dark")
     args = parser.parse_args(argv)
+    if args.command == "find":
+        try:
+            lines = find_lines(args.steam, args.game)
+        except LayoutError as error:
+            print(f"Refused: {args.steam}: {error}", file=sys.stderr)
+            return 1
+        for line in lines:
+            print(line)
+        return 0
     try:
         data = args.layout.read_bytes()
     except OSError as error:

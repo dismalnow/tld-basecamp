@@ -149,6 +149,7 @@ GUIDE: Tuple[Step, ...] = (
     Step('python tld_steam_layout.py show "$env:TEMP\\tld-example\\steam-layout.vdf"', ALL),
     Step('python tld_steam_layout.py show "$env:TEMP\\tld-example\\steam-layout.vdf" '
          '--set Menu --by-action', ALL),
+    Step('python tld_steam_layout.py find "$env:TEMP\\tld-example\\Steam"', ALL),
     # Put an edited save in place, or put a backup back
     Step(f"python tld_save_edit.py set-count $save --item GEAR_WoodMatches --count 50 {EDITED}", NOTHING),
     Step('python tld_save_apply.py apply $save --from "$env:TEMP\\sandbox1.edited"', ALL,
@@ -295,10 +296,15 @@ class GuideExamples(unittest.TestCase):
 
     @classmethod
     def shown(cls, printed: str) -> List[str]:
-        r"""What a command printed, with the home folder as C:\Users\you and its paths with backslashes."""
+        """Write example paths as the guide shows them on Windows."""
         home = str(cls.home)
+        steam = str(Path(cls.variables["$env:TEMP"], "tld-example", "Steam"))
         lines: List[str] = []
         for line in printed.splitlines():
+            before, match, after = line.partition(steam)
+            if match:
+                line = before + r"%LOCALAPPDATA%\Temp\tld-example\Steam" + after.replace("/", "\\")
+            line = line.replace("controller_base/templates", r"controller_base\templates")
             start = line.find(home)
             while start != -1:
                 end = start + len(home)

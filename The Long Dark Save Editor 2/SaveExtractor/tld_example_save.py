@@ -1,9 +1,10 @@
-r"""Write invented saves, a profile, settings, keypad and Steam layouts and a game folder to try the tools on.
+r"""Write invented saves, a profile, settings, layouts and example game and Steam folders to try the tools on.
 
     python tld_example_save.py NEW_FOLDER
 
 NEW_FOLDER must not exist yet, or it must be empty. The tool writes two survival saves,
-sandbox1 and sandbox2, a survival profile, a settings file, a keypad layout, a Steam layout and a game folder.
+sandbox1 and sandbox2, a survival profile, a settings file, a keypad layout, a Steam layout, a game folder
+and a Steam folder.
 README.md uses these files, so each example there can be run as it stands, without a save of your own.
 
 Nothing in these files comes from a game that somebody played. The numbers are invented.
@@ -33,6 +34,7 @@ ITEM_VERSION = "5"      # the version number those records carry
 GAME_FOLDER = "TheLongDark"
 LAYOUT_FILE: str = "keypad.json"
 STEAM_LAYOUT_FILE: str = "steam-layout.vdf"
+STEAM_FOLDER: str = "Steam"
 Place = Tuple[str, str, str]
 Turn = Tuple[str, str, str, str]
 
@@ -1017,6 +1019,52 @@ def _game_files() -> Dict[str, bytes]:
     }
 
 
+def _steam_files() -> Dict[str, bytes]:
+    """Three downloaded layouts and the files next to one account's controller choices."""
+    downloads = "steamapps/workshop/content/241100"
+    config = "steamapps/common/Steam Controller Configs/72/config"
+    lookout = b'''"controller_mappings"
+{
+    "title" "Lookout walk"
+    "url" "workshop://305620/410"
+    "controller_type" "controller_neptune"
+    "revision" "2"
+    "group" {"id" "1" "mode" "joystick_move" "gameactions" {"Gameplay" "Move"}}
+    "preset" {"name" "Gameplay" "group_source_bindings" {"1" "joystick active"}}
+}
+'''
+    cabin = b'''"controller_mappings"
+{
+    "title" "#Cabin"
+    "localization" {"english" {"Cabin" "Cabin menus"}}
+    "controller_type" "controller_ps4"
+    "revision" "3"
+    "actions" {"Gameplay" {} "Menu" {"StickPadGyro" {"Move" {}}} "InteractiveDisplay" {}}
+    "group" {"id" "1" "mode" "joystick_move" "gameactions" {"Menu" "Move"}}
+    "preset" {"name" "Gameplay"}
+    "preset" {"name" "Menu" "group_source_bindings" {"1" "joystick active"}}
+    "preset" {"name" "InteractiveDisplay"}
+}
+'''
+    harbor = b'''"controller_mappings"
+{
+    "title" "Harbor bells"
+    "url" "workshop://780321/412"
+    "controller_type" "controller_ps4"
+    "revision" "1"
+    "preset" {"name" "Pier"}
+}
+'''
+    return {
+        f"{downloads}/410/610_legacy.bin": lookout,
+        f"{downloads}/411/controller_configuration.vdf": cabin,
+        f"{downloads}/412/612_legacy.bin": harbor,
+        f"{config}/configset_controller_neptune.vdf": b'"controller_config" {"305620" {"workshop" "410"}}\n',
+        f"{config}/configset_controller_ps4.vdf": b'"controller_config" {"780321" {"workshop" "412"}}\n',
+        f"{config}/notes.vdf": b'"note" "Example controller files"\n',
+    }
+
+
 class LeftBehind(EditError):
     """Writing the example stopped half way, and a file of it could not be taken away again."""
 
@@ -1064,8 +1112,17 @@ def _write_files(folder: Path, files: Dict[str, bytes], written: List[Tuple[Path
             raise EditError(f"{path} did not read back as written")
 
 
+def _write_tree(folder: Path, files: Dict[str, bytes], written: List[Tuple[Path, bytes]],
+                made_folders: List[Path]) -> None:
+    """Create each parent before its children and keep track of every folder for cleanup."""
+    parents = {parent for name in files for parent in Path(name).parents}
+    for parent in sorted(parents):
+        _make_folder(folder / parent, made_folders)
+    _write_files(folder, files, written)
+
+
 def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
-    """Write the saves, profile, settings, both layouts and game folder into a new or empty folder.
+    """Write the invented files and their game and Steam folders into a new or empty folder.
 
     When one of the files cannot be written, what this run wrote is taken away again, so that a second
     run is not refused for a folder that is not empty.
@@ -1080,8 +1137,6 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
     made[f"settings_survival.{BUILD}"] = example_settings()
     made[LAYOUT_FILE] = example_layout()
     made[STEAM_LAYOUT_FILE] = example_steam_layout()
-    game = folder / GAME_FOLDER
-    game_files = _game_files()
     missing: List[Path] = []
     for parent in (folder, *folder.parents):
         if parent.exists():
@@ -1093,9 +1148,8 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
         for parent in reversed(missing):
             _make_folder(parent, made_folders)
         _write_files(folder, made, written)
-        for directory in (game, game / "Mods", game / "UserData"):
-            _make_folder(directory, made_folders)
-        _write_files(game, game_files, written)
+        _write_tree(folder / GAME_FOLDER, _game_files(), written, made_folders)
+        _write_tree(folder / STEAM_FOLDER, _steam_files(), written, made_folders)
     except EditError as error:
         stayed = _take_away(written, made_folders)
         if stayed:
@@ -1112,7 +1166,7 @@ def write_example(folder: Path) -> List[Tuple[Path, bytes]]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Write two invented survival saves, a profile, a settings file, a keypad layout, "
-                    "a Steam layout and a game folder.")
+                    "a Steam layout, a game folder and a Steam folder.")
     parser.add_argument("folder", type=Path, metavar="NEW_FOLDER",
                         help="the folder to write into. It must not exist yet, or it must be empty")
     args = parser.parse_args(argv)
@@ -1129,8 +1183,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for path, data in top_files:
         print(f"Written:  {path}, {len(data):,} bytes")
         print(f"SHA-256:  {hashlib.sha256(data).hexdigest()}")
-    count = len(written) - len(top_files)
-    print(f"Written:  {args.folder / GAME_FOLDER}, a game folder with {count} invented files")
+    for name, kind in ((GAME_FOLDER, "game"), (STEAM_FOLDER, "Steam")):
+        folder = args.folder / name
+        count = sum(folder in path.parents for path, _ in written)
+        print(f"Written:  {folder}, a {kind} folder with {count} invented files")
     print("All these files are invented. No game wrote them, and no game has loaded them.")
     return 0
 

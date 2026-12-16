@@ -25,6 +25,7 @@ import tld_mod_keys as mod_keys
 import tld_save_codec as codec
 import tld_save_edit as edit
 import tld_save_reader as reader
+import tld_steam_layout as steam
 from tld_save_edit import EditError
 
 
@@ -53,6 +54,16 @@ GAME_FILES = (
     ("Mods/TrailMarker.dllBAK", 0, EMPTY_HASH),
     ("Mods/TrailMarker.json", 40, "67dc2f3687c06eee12c016cef2c8cbe59590d03a03ba801bbe3ee8ca1600bd43"),
     ("UserData/tld_hotkeys.json", 96, "08fbf993dbb5f7c86e3ef82f3603399f94aa85088b931fff65b6745a71588705"),
+)
+DOWNLOADS: str = "Steam/steamapps/workshop/content/241100"
+CONFIG: str = "Steam/steamapps/common/Steam Controller Configs/72/config"
+STEAM_FILES: Tuple[str, ...] = (
+    f"{DOWNLOADS}/410/610_legacy.bin",
+    f"{DOWNLOADS}/411/controller_configuration.vdf",
+    f"{DOWNLOADS}/412/612_legacy.bin",
+    f"{CONFIG}/configset_controller_neptune.vdf",
+    f"{CONFIG}/configset_controller_ps4.vdf",
+    f"{CONFIG}/notes.vdf",
 )
 
 
@@ -170,7 +181,8 @@ class ExampleSaveTests(unittest.TestCase):
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
                     "settings_survival.189457": example.example_settings(), "keypad.json": LAYOUT_BYTES}
             names = [*made, "steam-layout.vdf"] + ["TheLongDark/" + name for name, _, _ in GAME_FILES]
-            self.assertEqual([path.relative_to(target).as_posix() for path, _ in written], names)
+            self.assertEqual([path.relative_to(target).as_posix() for path, _ in written],
+                             names + list(STEAM_FILES))
             for path, data in written:
                 self.assertEqual(path.read_bytes(), data)
                 if path.parent == target and path.name in made:
@@ -188,14 +200,14 @@ class ExampleSaveTests(unittest.TestCase):
                              f"{target / 'sandbox1'} is a file. Name a folder that does not exist yet")
             empty = Path(folder, "empty")
             empty.mkdir()
-            self.assertEqual(len(example.write_example(empty)), 17)
+            self.assertEqual(len(example.write_example(empty)), 23)
 
     def test_the_command_prints_what_it_wrote_and_refuses_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder, "example")
             code, out, err = run_main(str(target))
             lines = out.splitlines()
-            self.assertEqual((code, err, len(lines)), (0, "", 14))
+            self.assertEqual((code, err, len(lines)), (0, "", 15))
             made = {**self.saves, "profile_survival.189457": example.example_profile(),
                     "settings_survival.189457": example.example_settings(), "keypad.json": LAYOUT_BYTES}
             for index, (name, data) in enumerate(made.items()):
@@ -205,7 +217,8 @@ class ExampleSaveTests(unittest.TestCase):
             self.assertEqual(lines[11], f"SHA-256:  {STEAM_LAYOUT_HASH}")
             self.assertEqual(lines[12],
                              f"Written:  {target / 'TheLongDark'}, a game folder with 11 invented files")
-            self.assertEqual(lines[13], "All these files are invented. No game wrote them, "
+            self.assertEqual(lines[13], f"Written:  {target / 'Steam'}, a Steam folder with 6 invented files")
+            self.assertEqual(lines[14], "All these files are invented. No game wrote them, "
                              "and no game has loaded them.")
             code, out, err = run_main(str(target))
             self.assertEqual((code, out), (1, ""))
@@ -245,6 +258,47 @@ class ExampleSaveTests(unittest.TestCase):
             for name, _, digest in GAME_FILES:
                 self.assertEqual(hashlib.sha256((game / name).read_bytes()).hexdigest(), digest)
 
+    def test_example_downloads_open_in_show_and_identify_their_games(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            example.write_example(target)
+            for name, title, url, sets, preset in (
+                ("410/610_legacy.bin", "Lookout walk", "workshop://305620/410", [], "Gameplay"),
+                ("411/controller_configuration.vdf", "Cabin menus", "",
+                 ["Gameplay", "Menu", "InteractiveDisplay"], "Menu"),
+                ("412/612_legacy.bin", "Harbor bells", "workshop://780321/412", [], "Pier"),
+            ):
+                with self.subTest(file=name):
+                    mappings = steam.read_layout((target / DOWNLOADS / name).read_bytes())
+                    fields = dict(mappings)
+                    self.assertEqual(fields.get("url", ""), url)
+                    self.assertEqual([key for key, _ in fields.get("actions", [])], sets)
+                    listing = steam.layout_lines(mappings)
+                    self.assertEqual(listing[0], f"Steam layout: {title}")
+                    self.assertIn(f"Set {preset}", listing)
+            other = steam.find_lines(target / "Steam", "780321")
+            rows = [tuple(cell.strip() for cell in line.split("|")) for line in other if "|" in line]
+            self.assertIn(("72", "DualShock 4 (controller_ps4)", "workshop 412"), rows)
+            self.assertEqual([row[0] for row in rows if len(row) == 5], ["Number", "412"])
+
+    def test_failure_reading_back_a_steam_file_cleans_up_and_allows_retry(self) -> None:
+        read = Path.read_bytes
+
+        def bad_copy(path: Path) -> bytes:
+            return b"bad copy" if path.name == "notes.vdf" else read(path)
+
+        for existing in (False, True):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as tmp:
+                target = Path(tmp, "example")
+                if existing:
+                    target.mkdir()
+                with mock.patch.object(Path, "read_bytes", bad_copy), self.assertRaises(EditError) as caught:
+                    example.write_example(target)
+                last = target / CONFIG / "notes.vdf"
+                self.assertEqual(str(caught.exception), f"{last} did not read back as written")
+                self.assertEqual(list(Path(tmp).rglob("*")), [target] if existing else [])
+                self.assertEqual(len(example.write_example(target)), 23)
+
     def test_late_file_and_folder_failures_clean_up_then_allow_retry(self) -> None:
         mkdir = Path.mkdir
         read = Path.read_bytes
@@ -277,7 +331,7 @@ class ExampleSaveTests(unittest.TestCase):
                         self.assertEqual(list(target.iterdir()), [])
                     else:
                         self.assertEqual(list(root.iterdir()), [])
-                    self.assertEqual(len(example.write_example(target)), 17)
+                    self.assertEqual(len(example.write_example(target)), 23)
 
     def test_a_run_that_stops_half_way_takes_away_what_it_wrote(self) -> None:
         def no_second_file(path: Path, mode: str) -> IO[Any]:
@@ -333,7 +387,7 @@ class ExampleSaveTests(unittest.TestCase):
                                 "Nothing was written.\n")
                     self.assertEqual(run_main(str(target)), (1, "", expected))
                 self.assertFalse(target.exists())
-                self.assertEqual(len(example.write_example(target)), 17)
+                self.assertEqual(len(example.write_example(target)), 23)
 
     def test_a_file_that_does_not_read_back_is_taken_away_too(self) -> None:
         read_bytes = Path.read_bytes

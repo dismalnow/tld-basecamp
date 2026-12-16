@@ -367,5 +367,152 @@ class CommandTests(unittest.TestCase):
                 self.assertIn(missing, err.getvalue())
 
 
+def put_file(path: Path, data: bytes) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+class FindTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.choices = self.root / "steamapps" / "common" / "Steam Controller Configs"
+        self.downloads = self.root / "steamapps" / "workshop" / "content" / "241100"
+
+    def download(self, number: str, name: str, fields: bytes) -> Path:
+        return put_file(self.downloads / number / name, b'"controller_mappings" {' + fields + b'}')
+
+    def test_empty_folder_names_the_game_missing_locations_and_next_command(self) -> None:
+        templates = Path("controller_base", "templates")
+        expected = [
+            f"Steam folder: {self.root}", "Game: 305620",
+            f"No file under {self.choices.relative_to(self.root)} says which layout is chosen.",
+            f"No layout under {self.downloads.relative_to(self.root)} names the game.",
+            "List a layout with: show FILE. A chosen entry names a downloaded layout by its number "
+            f"(workshop), or a template of Steam under {templates} (template).",
+        ]
+        self.assertEqual(steam.find_lines(self.root), expected)
+        self.download("41", "71_legacy.bin", b'"url" "workshop://781"')
+        self.assertEqual(steam.find_lines(self.root), expected)
+
+    def test_find_lines_refuses_a_file_or_a_missing_folder(self) -> None:
+        reason = "it is not a folder. Name the folder where Steam is installed, the one that holds steamapps"
+        for path in (put_file(self.root / "notes", b""), self.root / "missing"):
+            with self.subTest(name=path.name):
+                with self.assertRaises(steam.LayoutError) as caught:
+                    steam.find_lines(path)
+                self.assertEqual(str(caught.exception), reason)
+
+    def test_chosen_rows_follow_account_and_file_names(self) -> None:
+        later = self.choices / "28" / "config"
+        first = self.choices / "16" / "config"
+        put_file(later / "configset_controller_ps5.vdf",
+                 b'\xef\xbb\xbf"Controller_Config" {"305620" {"workshop" "84"}}')
+        put_file(first / "configset_dial_Mini.vdf", b'"controller_config" {"781" {"workshop" "83"}}')
+        put_file(first / "configset_controller_xboxone.vdf",
+                 b'"controller_config" {"781" {"workshop" "82"} "305620" {"template" "ridge.vdf"}}')
+        put_file(first / "configset_918.vdf", b'"controller_config" {}')
+        for name in ("other.vdf", "configset_spare.txt", "configset_pad.vdf.bak"):
+            put_file(first / name, b'"controller_config" {"305620" {"workshop" "81"}}')
+        lines = steam.find_lines(self.root)
+        self.assertIn("Which layout is chosen for the game, by the files of each account:", lines)
+        self.assertEqual(cells(lines), [
+            ("Account", "For", "Chosen"),
+            ("16", "918", "none"),
+            ("16", "Xbox One controller (controller_xboxone)", "template ridge.vdf"),
+            ("16", "dial_Mini", "none"),
+            ("28", "DualSense (controller_ps5)", "workshop 84"),
+        ])
+        self.assertEqual([line for line in lines if line.startswith("none:")], [
+            "none: Steam then uses the default of the game for that controller. These files do not say "
+            "which layout that is.",
+        ])
+
+    def test_unreadable_choices_have_a_reason_and_no_row(self) -> None:
+        config = self.choices / "16" / "config"
+        syntax = put_file(config / "configset_a.vdf", b"}")
+        encoding = put_file(config / "configset_b.vdf", b"\xff")
+        put_file(config / "configset_c.vdf", b'"controller_config" {"305620" {"workshop" "84"}}')
+        lines = steam.find_lines(self.root)
+        self.assertEqual(cells(lines), [("Account", "For", "Chosen"), ("16", "c", "workshop 84")])
+        self.assertFalse(any(line.startswith("none:") for line in lines))
+        unread = [line for line in lines if line.startswith("Could not be read:")]
+        self.assertEqual(len(unread), 2)
+        self.assertEqual(unread[0],
+                         f"Could not be read: {syntax}: line 1: a block closes that was never opened")
+        self.assertTrue(unread[1].startswith(f"Could not be read: {encoding}: "), unread[1])
+        self.assertIn("0xff", unread[1])
+
+    def test_only_the_requested_games_edited_layout_is_listed(self) -> None:
+        config = self.choices / "16" / "config"
+        for number, name in (("305620", "Cabin.vdf"), ("781", "Pier.vdf")):
+            put_file(config / number / name, b'"controller_mappings" {"preset" {"name" "Deck"}}')
+        for game, name in (("305620", "Cabin.vdf"), ("781", "Pier.vdf")):
+            with self.subTest(game=game):
+                edited = [line for line in steam.find_lines(self.root, game) if line.startswith("Edited")]
+                self.assertEqual(edited, [f"Edited by the player for this game: {config / game / name}"])
+
+    def test_downloaded_rows_match_by_url_or_all_three_sets_and_list_the_file_details(self) -> None:
+        untitled = self.download("43", "73_legacy.bin", b'"url" "workshop://305620"')
+        sets = self.download("42", "controller_configuration.vdf",
+                             b'"actions" {"mENu" {} "InteractiveDISPLAY" {} "gamePLAY" {}} '
+                             b'"title" "#Pier" "localization" {"french" {"Pier" "Quai"}} '
+                             b'"controller_type" "Dial_Pad" "revision" "6"')
+        url = self.download("41", "71_legacy.bin",
+                            b'"URL" "workshop://305620/41" "TiTlE" "#Deck" "revision" "3" '
+                            b'"controller_type" "Controller_Neptune" '
+                            b'"Localization" {"french" {"deck" "Pont"} "English" {"deck" "Lookout"}}')
+        self.download("44", "74_legacy.bin", b'"url" "workshop://781" "actions" {"Gameplay" {} "Menu" {}}')
+        put_file(self.downloads / "45" / "75_legacy.bin", b'"other" {"url" "workshop://305620"}')
+        lines = steam.find_lines(self.root)
+        self.assertIn("Layouts of the game among the downloaded ones:", lines)
+        self.assertEqual(cells(lines), [
+            ("Number", "For", "Title", "Revision", "File"),
+            ("41", "Steam Deck (Controller_Neptune)", "Lookout", "3", str(url)),
+            ("42", "Dial_Pad", "#Pier", "6", str(sets)),
+            ("43", "", "(no title)", "", str(untitled)),
+        ])
+
+    def test_a_game_number_does_not_match_a_longer_number_in_the_address(self) -> None:
+        self.download("41", "71_legacy.bin", b'"url" "workshop://70/41"')
+        own = self.download("42", "72_legacy.bin", b'"url" "workshop://7"')
+        self.assertEqual(cells(steam.find_lines(self.root, "7"))[1:], [("42", "", "(no title)", "", str(own))])
+
+    def test_download_folders_come_in_the_order_of_their_numbers(self) -> None:
+        self.download("100", "71_legacy.bin", b'"url" "workshop://305620"')
+        self.download("99", "72_legacy.bin", b'"url" "workshop://305620"')
+        self.download("pier", "73_legacy.bin", b'"url" "workshop://305620"')
+        self.assertEqual([row[0] for row in cells(steam.find_lines(self.root))[1:]], ["99", "100", "pier"])
+
+    def test_a_game_that_a_choice_file_names_by_a_word_is_found_in_any_case(self) -> None:
+        put_file(self.choices / "72" / "config" / "configset_controller_ps4.vdf",
+                 b'"controller_config" {"Cabin Game" {"template" "pad.vdf"}}')
+        self.assertIn(("72", "DualShock 4 (controller_ps4)", "template pad.vdf"),
+                      cells(steam.find_lines(self.root, "Cabin Game")))
+
+    def test_find_command_refuses_a_nonfolder_on_stderr(self) -> None:
+        path = put_file(self.root / "note", b"")
+        reason = "it is not a folder. Name the folder where Steam is installed, the one that holds steamapps"
+        self.assertEqual(run_main("find", str(path)), (1, "", f"Refused: {path}: {reason}\n"))
+
+    def test_find_command_prints_find_lines_and_uses_the_requested_game(self) -> None:
+        put_file(self.choices / "16" / "config" / "configset_918.vdf",
+                 b'"controller_config" {"781" {"workshop" "82"}}')
+        other = self.download("82", "92_legacy.bin", b'"url" "workshop://781/82" "title" "Pier"')
+        self.download("83", "93_legacy.bin", b'"actions" {"Gameplay" {} "Menu" {} "InteractiveDisplay" {}}')
+        expected = "\n".join(steam.find_lines(self.root)) + "\n"
+        self.assertEqual(run_main("find", str(self.root)), (0, expected, ""))
+        code, out, err = run_main("find", str(self.root), "--game", "781")
+        self.assertEqual((code, err), (0, ""))
+        lines = out.splitlines()
+        self.assertEqual(lines[:2], [f"Steam folder: {self.root}", "Game: 781"])
+        self.assertEqual(cells(lines), [
+            ("Account", "For", "Chosen"), ("16", "918", "workshop 82"),
+            ("Number", "For", "Title", "Revision", "File"), ("82", "", "Pier", "", str(other)),
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
