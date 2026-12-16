@@ -3396,6 +3396,92 @@ class SkillListTests(unittest.TestCase):
                                  [(skill, None, None) for skill, _ in SKILL_RECORDS])
 
 
+def trust_save(record: JsonValue) -> bytes:
+    return build_save(global_document={"m_TraderSerialized": record, "m_Other": {"marker": Number("1.250")}})
+
+
+class SetTrustTests(unittest.TestCase):
+    def test_replacing_signed_trust_preserves_every_other_value_and_entry(self) -> None:
+        record = {
+            "m_SystemEnabled": True, "m_CurrentTrust": Number("-12"), "m_HighestTrust": Number("70"),
+            "m_UnlockedExchangeNames": ["Food2"], "m_UnlockedConversations": [{"m_ConversationName": "Talk"}],
+            "m_ConversationsHad": ["Intro"], "m_UnlockedTraderImprovements": [Number("0")],
+            "m_AvailableExchangesThisAurora": [{"quantity": Number("1.50")}], "m_SpecialRequests": [],
+            "m_ActiveTrade": {"m_ExchangeStates": []},
+        }
+        original = trust_save(record)
+        result = edit.set_trust(original, 150)
+        self.assertEqual(result.data, trust_save({**record, "m_CurrentTrust": Number("150")}))
+        self.assertEqual((result.old_trust, result.new_trust, result.highest_trust), ("-12", "150", "70"))
+        self.assertTrue(codec.verify_save(result.data).identical)
+        self.assertEqual(slot_differences(original, result.data),
+                         [("m_Dict > global > m_TraderSerialized > m_CurrentTrust", "-12", "150")])
+        before, after = entry_table(original), entry_table(result.data)
+        self.assertEqual([name for name in before if before[name] != after[name]], ["global"])
+        self.assertEqual((result.unchanged_entries, result.entries), (2, 3))
+
+    def test_omitted_trust_is_inserted_second_and_other_fields_keep_their_order(self) -> None:
+        tail = {"m_HighestTrust": Number("7"), "m_ConversationsHad": ["Intro"], "m_SpecialRequests": []}
+        original = trust_save({"m_SystemEnabled": True, **tail})
+        result = edit.set_trust(original, -50)
+        expected = {"m_SystemEnabled": True, "m_CurrentTrust": Number("-50"), **tail}
+        self.assertEqual(result.data, trust_save(expected))
+        self.assertIsNone(result.old_trust)
+        self.assertEqual(list(codec.decode_save(result.data).entries["global"]["m_TraderSerialized"]),
+                         list(expected))
+        self.assertTrue(codec.verify_save(result.data).identical)
+
+    def test_limits_and_explicit_zero(self) -> None:
+        original = trust_save({"m_SystemEnabled": True, "m_CurrentTrust": Number("1")})
+        for trust in (-100, 500, 0):
+            with self.subTest(trust=trust):
+                result = edit.set_trust(original, trust)
+                self.assertEqual(result.data, trust_save({"m_SystemEnabled": True,
+                                                          "m_CurrentTrust": Number(str(trust))}))
+        for bad in (-101, 501, 1.25, "two", True):
+            with self.subTest(bad=bad), self.assertRaisesRegex(EditError, "whole number from -100 to 500"):
+                edit.set_trust(original, bad)
+
+    def test_record_switch_current_value_and_no_change_refusals(self) -> None:
+        missing_global = codec.encode_save(DecodedSave({"m_Dict": {"boot": {}}}))
+        for original, trust, reason in (
+            (missing_global, 4, "the save has no entry global"),
+            (build_save(global_document={}), 4, "the entry global holds no m_TraderSerialized"),
+            (trust_save([]), 4, "m_TraderSerialized in the entry global is not a record"),
+            (trust_save(NestedJson({"m_SystemEnabled": True})), 4, "m_TraderSerialized"),
+            (trust_save({}), 4, "m_SystemEnabled"),
+            (trust_save({"m_SystemEnabled": False}), 4, "switched off"),
+            (trust_save({"m_SystemEnabled": "true"}), 4, "m_SystemEnabled"),
+            (trust_save({"m_SystemEnabled": True, "m_CurrentTrust": Number("1.5")}), 4, "whole number"),
+            (trust_save({"m_SystemEnabled": True, "m_CurrentTrust": None}), 4, "whole number"),
+            (trust_save({"m_SystemEnabled": True}), 0, "0 already"),
+            (trust_save({"m_SystemEnabled": True, "m_CurrentTrust": Number("-0")}), 0, "0 already"),
+            (trust_save({"m_SystemEnabled": True, "m_CurrentTrust": Number("-3")}), -3, "-3 already"),
+            (trust_save({"m_ConversationsHad": [], "m_SystemEnabled": True}), 4, "m_SystemEnabled"),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(EditError, reason):
+                edit.set_trust(original, trust)
+
+    def test_insertion_proof_catches_wrong_position_value_and_changed_neighbors(self) -> None:
+        enabled = {"m_SystemEnabled": True}
+        tail = {"m_HighestTrust": Number("9"), "m_ConversationsHad": ["Intro"]}
+        field = {"m_CurrentTrust": Number("5")}
+        original = trust_save({**enabled, **tail})
+        meant = trust_save({**enabled, **field, **tail})
+        for wrong in ({**field, **enabled, **tail}, {**enabled, **tail, **field},
+                      {**enabled, **field, **tail, "m_CurrentTrust": Number("6")},
+                      {**enabled, **field, **tail, "m_ConversationsHad": []}):
+            with self.subTest(wrong=wrong), encoding_as(meant, trust_save(wrong)):
+                with self.assertRaisesRegex(EditError, "safety check failed"):
+                    edit.set_trust(original, 5)
+        # The proof itself refuses a record whose first field is not the switch, also when the number sits
+        # second: "second, after the switch" would not be true of it.
+        with self.assertRaisesRegex(EditError, "m_SystemEnabled is not the first field"):
+            moved = {"m_HighestTrust": Number("9"), **field, "m_ConversationsHad": ["Intro"], **enabled}
+            edit._prove_put_in({**tail, **enabled}, moved, "m_TraderSerialized", "m_CurrentTrust", "5",
+                               after_first="m_SystemEnabled")
+
+
 class SetSkillTests(unittest.TestCase):
     def refusal(self, skill: str, points: int, save: Optional[bytes] = None) -> str:
         with self.assertRaises(EditError) as refused:
@@ -5003,7 +5089,7 @@ class CommandTests(unittest.TestCase):
                                         "--count", "40", "--out", str(self.out))
         self.assertEqual(code, 0)
         self.assertNotIn("Untested", out)
-        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset())
+        self.assertEqual(edit.NOT_TESTED_IN_GAME, frozenset({"set-trust"}))
         self.assertEqual(edit.CURE_NOT_TESTED_IN_GAME, frozenset())
         self.assertEqual(edit.ROUNDS_NOT_TESTED_IN_GAME, frozenset())
 
@@ -5836,6 +5922,78 @@ class CommandTests(unittest.TestCase):
                       err.getvalue())
         self.assertFalse(self.out.exists())
 
+    def test_set_trust_outputs_for_replacement_and_insertion(self) -> None:
+        for insert in (False, True):
+            with self.subTest(insert=insert):
+                record = {"m_SystemEnabled": True}
+                if not insert:
+                    record.update({"m_CurrentTrust": Number("64"), "m_HighestTrust": Number("70")})
+                self.save.write_bytes(trust_save(record))
+                original = self.snapshot()
+                out_path = self.folder / ("insert.edited" if insert else "replace.edited")
+                new = "-50" if insert else "150"
+                code, out, err = self.run_command("set-trust", str(self.save), "--trust", new,
+                                                  "--out", str(out_path))
+                self.assertEqual((code, err), (0, ""))
+                expected = trust_save({**record, "m_CurrentTrust": Number(new)})
+                self.assertEqual(out_path.read_bytes(), expected)
+                self.assertEqual(self.snapshot()[:2], original[:2])
+                change = ("0 -> -50 (the game had left m_CurrentTrust out of the save, which means 0. "
+                          "It is put in as -50)" if insert else "64 -> 150")
+                highest = "left out, which means 0" if insert else "70"
+                size = len(self.save.read_bytes())
+                position = ["Checked:  the number that was put in is the second in its record, after "
+                            "m_SystemEnabled, and nothing else in that record differs"] if insert else []
+                self.assertEqual(out.splitlines(), [
+                    f"Save:     {self.save.name}, {size:,} bytes, passes the exact rebuild check",
+                    "Trader:   m_TraderSerialized in the entry global", f"Change:   trust {change}",
+                    "Checked:  the edited save differs from the original in exactly this one value", *position,
+                    "Checked:  2 of 3 entries are byte for byte unchanged (all except global)",
+                    f"Kept:     m_HighestTrust ({highest}) and what the save has opened. "
+                    "The guide says what the game does with them",
+                    "Untested: no save with an edited trust has been loaded in the game yet",
+                    f"Written:  {out_path}, {len(expected):,} bytes",
+                    f"SHA-256:  {hashlib.sha256(expected).hexdigest()}",
+                    f"{self.save.name} itself was not changed.",
+                ])
+
+    def test_set_trust_refusals_and_a_failed_proof_write_nothing(self) -> None:
+        record = {"m_SystemEnabled": True, "m_CurrentTrust": Number("6")}
+        self.save.write_bytes(trust_save(record))
+        before = self.snapshot()
+        args = ["set-trust", str(self.save), "--out", str(self.out), "--trust"]
+        for number, reason in (("-101", "-100 to 500"), ("501", "-100 to 500"), ("6", "already")):
+            code, out, err = self.run_command(*args, number)
+            self.assertEqual((code, out), (1, ""))
+            self.assertIn(reason, err)
+            self.assertIn("Nothing was written.", err)
+        for invalid in ("1.25", "two", "-1e2", "1_0"):
+            with self.subTest(invalid=invalid):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+                    edit.main([*args, invalid])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn("-100 to 500", err.getvalue())
+        meant = trust_save({**record, "m_CurrentTrust": Number("9")})
+        with encoding_as(meant, trust_save({**record, "m_CurrentTrust": Number("8")})):
+            code, out, err = self.run_command(*args, "9")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("safety check failed", err)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.out.exists())
+
+    def test_set_trust_checks_the_paths_before_editing(self) -> None:
+        with mock.patch.object(edit, "set_trust") as attempted:
+            code, _, err = self.run_command("set-trust", str(self.save), "--trust", "7",
+                                            "--out", str(self.save))
+            self.assertEqual(code, 1)
+            self.assertIn("Refused:", err)
+            code, out, err = self.run_command("set-trust", str(self.folder / "missing"), "--trust", "7",
+                                              "--out", str(self.out))
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("Not found", err)
+            attempted.assert_not_called()
+
     def test_skills_lists_the_nine_skills(self) -> None:
         self.save.write_bytes(skills_save({"revolver": "0"}))
         before = self.snapshot()
@@ -6466,6 +6624,33 @@ class RealSaveTests(unittest.TestCase):
                 expected = [Stack(stack.entry, stack.prefab, new_count if stack.entry == target.entry
                                   else stack.count, stack.condition) for stack in before]
                 self.assertEqual(after, expected)
+
+    def test_the_trust_can_be_changed_in_every_real_save_with_the_trader_switched_on(self) -> None:
+        """In memory only. No file is written. A save without a record of the Trader is passed over."""
+        from tld_trader import TraderError, trader_record
+        folder = Path(os.environ["TLD_SAVE_DIR"])
+        saves = codec.find_saves(folder)
+        self.assertTrue(saves, f"no save files found in {folder}")
+        for path in saves:
+            with self.subTest(save=path.name):
+                original = path.read_bytes()
+                try:
+                    before = trader_record(codec.decode_save(original))
+                except TraderError:
+                    continue
+                if before.get("m_SystemEnabled") is not True:
+                    with self.assertRaisesRegex(EditError, "switched off"):
+                        edit.set_trust(original, 41)
+                    continue
+                trust = 42 if before.get("m_CurrentTrust") == Number("41") else 41
+                result = edit.set_trust(original, trust)
+                self.assertEqual(result.unchanged_entries, result.entries - 1)
+                self.assertTrue(codec.verify_save(result.data).identical)
+                after = trader_record(codec.decode_save(result.data))
+                self.assertEqual(list(after)[:2], ["m_SystemEnabled", "m_CurrentTrust"])
+                self.assertEqual(after["m_CurrentTrust"], Number(str(trust)))
+                self.assertEqual({key: value for key, value in after.items() if key != "m_CurrentTrust"},
+                                 {key: value for key, value in before.items() if key != "m_CurrentTrust"})
 
     def test_one_condition_can_be_changed_in_every_real_save(self) -> None:
         """In memory only. No file is written."""

@@ -25,6 +25,7 @@ game's own files needs `UnityPy`.
 | `test_tld_save_edit.py` | Tests for `tld_save_edit.py` |
 | `test_tld_game_feats.py` | Tests for the save editor's `feats` and `set-feats` commands |
 | `tld_trader.py` | Reports the Trader's trust, offers, talks and trade under way in a save |
+| `tld_save_edit.py set-trust` | Changes the Trader's current trust in a new save file |
 | `tld_trader_data.py` | The game's limits, unlocks and goods for the Trader |
 | `test_tld_trader.py` | Tests for the Trader's tables and reports |
 | `tld_profile.py` | Lists feat progress in a survival profile and writes an edited copy |
@@ -149,8 +150,9 @@ Things to know about the examples:
   $save = "$env:LOCALAPPDATA\Hinterland\TheLongDark\Survival\sandbox1"
   ```
 
-- Each edit below writes `sandbox1.edited` into your temp folder, and an edit never writes over
-  a file. Delete that file before the next example: `Remove-Item "$env:TEMP\sandbox1.edited"`.
+- Most save edits below write `sandbox1.edited` into your temp folder. The Trader example writes
+  `sandbox2.edited`. An edit never writes over a file. Before repeating an example, remove its output
+  file, for example with `Remove-Item "$env:TEMP\sandbox1.edited"`.
 - The outputs show Windows paths, with `C:\Users\you` as the home folder.
 - `tld_example_save.py` never writes over a file. When it cannot write all of its files, it takes away
   what it wrote and the folders it made, so a second run can use the same path.
@@ -1574,6 +1576,47 @@ python tld_trader.py report $save
 Refused: C:\Users\you\AppData\Local\Temp\tld-example\sandbox1: the entry global holds no m_TraderSerialized, so this save has no record of the Trader
 ```
 
+### Change the trust
+
+This edit has not been tested in the game. No save with an edited trust has been loaded yet.
+To raise the current trust in the second invented save from 64 to 150, run
+
+```powershell
+python tld_save_edit.py set-trust $donor --trust 150 --out "$env:TEMP\sandbox2.edited"
+```
+
+```text
+Save:     sandbox2, 5,499 bytes, passes the exact rebuild check
+Trader:   m_TraderSerialized in the entry global
+Change:   trust 64 -> 150
+Checked:  the edited save differs from the original in exactly this one value
+Checked:  2 of 3 entries are byte for byte unchanged (all except global)
+Kept:     m_HighestTrust (70) and what the save has opened. The guide says what the game does with them
+Untested: no save with an edited trust has been loaded in the game yet
+Written:  C:\Users\you\AppData\Local\Temp\sandbox2.edited, 5,510 bytes
+SHA-256:  03d5a6daa0451feeef21812e7a85cc3af8bf91828b63515a8648c6ea51ea2082
+sandbox2 itself was not changed.
+```
+
+`--trust` takes a whole number from -100 to 500, including both limits. Those are the limits the v2.61
+game code applies when it changes trust. When loading a save, the game takes the stored value as written.
+
+- The edit changes only `m_CurrentTrust`. The highest trust reached (`m_HighestTrust`), opened exchanges,
+  improvements and talks keep their saved values. Loading the edited file opens nothing new.
+- From the v2.61 game code, a later talk that earns trust or a finished trade should cause the game to
+  compare the new trust with its stored high. If the new trust exceeds that high, the game should raise the
+  high and open every exchange type and improvement whose threshold it has reached. At a new high of 500
+  it should also award an achievement. Raising the stored high in the editor would skip that check for the
+  thresholds it passed. These effects have not been tested in the game.
+- When the game left `m_CurrentTrust` out, its value is zero. The command puts the new number second,
+  directly after `m_SystemEnabled`, and prints a separate check of its position and the other fields.
+  If the switch is out of order, the edit is refused so the original fields keep their order.
+- `--trust 0` on a held, nonzero trust writes an explicit zero. The game would normally leave the field out.
+  A request for the current value is refused.
+- If `m_SystemEnabled` is false or missing, the Trader is switched off and the command refuses the edit.
+- The original save stays in place. Use `tld_save_apply.py` to put the edited file in place after its
+  checked backup, as for the other save edits.
+
 ## Feats in the profile
 
 The survival profile holds feat progress across games. In the survival save folder, look for
@@ -2909,6 +2952,7 @@ skipped there, and no game, so the seven tests that need `TLD_GAME_DIR` are skip
 - The Trader report uses metric units and the game's internal names for exchanges, improvements and talks.
   It formats the four wanted-item types used in v2.61 and weights for individual gear. Five other types
   show their names and stored numbers. The report does not tell when the Trader can be reached.
+- The Trader trust edit has not been tested in the game.
 - The mod key listing skips keys set in code, `MelonPreferences.cfg` and files below the top of `Mods`.
   A value such as the weather stage `Clear` can look like a key. A key spelled in another case is skipped.
   A matching DLL can fail to load. The mouse button pairing has not been tried in the game. `Mouse5`,

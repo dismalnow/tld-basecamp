@@ -124,6 +124,7 @@ GUIDE: Tuple[Step, ...] = (
     Step("python tld_trader.py report $donor", ALL),
     Step("python tld_trader.py report $donor --talks", TALKS),
     Step("python tld_trader.py report $save", ALL, exit_code=1),
+    Step('python tld_save_edit.py set-trust $donor --trust 150 --out "$env:TEMP\\sandbox2.edited"', ALL),
     # Feats in the profile
     Step("python tld_profile.py feats $profileFile", ALL),
     Step(f"python tld_profile.py set-feat $profileFile --feat FireMaster --to 73 {PROFILE_OUT}", ALL),

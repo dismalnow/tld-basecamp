@@ -31,6 +31,7 @@ Usage:
                                             [--hydration PERCENT] [--rest PERCENT] [--warmth PERCENT]
                                             --out NEW_FILE
     python tld_save_edit.py set-skill SAVE --skill NAME --points N --out NEW_FILE
+    python tld_save_edit.py set-trust SAVE --trust NUMBER --out NEW_FILE
     python tld_save_edit.py set-feats SAVE (--feats NAME [NAME ...] | --none) --out NEW_FILE
     python tld_save_edit.py cure SAVE --out NEW_FILE
     python tld_save_edit.py set-position SAVE [--x X] [--y Y] [--z Z] --out NEW_FILE
@@ -73,6 +74,8 @@ is 0, and set-player puts such a number in where the game writes it.
 skills lists the points of the nine skills, and set-skill changes the points of one. The
 save holds points and no level.
 
+set-trust changes the Trader's current trust. The save keeps its highest trust and stored unlocks.
+
 feats lists the feats enabled for this game. set-feats replaces their ordered list.
 The survival profile holds progress toward unlocking feats across games. When the game loads
 a save, it can mark a feat on that list as unlocked in the profile.
@@ -86,7 +89,7 @@ moves the character inside that scene: give one or more of --x, --y and --z, whe
 height. The tool does not know the ground, so take the numbers from a spot that is known to
 be good. Write a number that has an exponent after an equals sign: --y=-1.19E-07.
 
-Each edit command has produced a save that was then loaded in the game. cure has ended each
+set-trust awaits its first in-game check. The other edits have been loaded in the game. cure has ended each
 of its five kinds of affliction there, and set-rounds has loaded a rifle and a camera.
 
 The save you name is only read. The result goes to NEW_FILE, which must not exist yet and
@@ -131,6 +134,7 @@ import tld_save_codec as codec
 import tld_taxonomy as taxonomy
 from tld_feats import GAME_FEATS, feat_name
 from tld_save_codec import DecodedSave, JsonValue, NestedJson, Number
+from tld_trader_data import TRUST_MAX, TRUST_MIN
 from tld_units import KG_PER_POUND, LITERS_PER_US_GALLON, metric_amount, us_amount
 
 ITEM_RECORDS_FILE: Path = Path(__file__).with_name("tld_item_records.jsonl")
@@ -191,7 +195,7 @@ _SCABBARD_RIFLES: FrozenSet[str] = frozenset({
 # added. set-feats stood here until the game, v2.60, loaded a save with an edited list of feats
 # and wrote the same list into its own next saves. A kind of edit that the tool learns later
 # goes in here until the owner has seen it in the game.
-NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset()
+NOT_TESTED_IN_GAME: FrozenSet[str] = frozenset({"set-trust"})
 # Afflictions that cure has not yet ended in a save that was then loaded in the game. Its
 # output says so when it ends one of them. The five kinds that cure knows were all loaded in
 # the game, so this set is empty too. A kind that cure learns later goes in here until the
@@ -2337,17 +2341,22 @@ def _player_path(name: str) -> str:
 
 
 def _prove_put_in(before: Optional[Dict[str, JsonValue]], after: Optional[Dict[str, JsonValue]],
-                  record: str, field: str, new: str) -> None:
-    """Confirm that a record got one number more, in front, and no other change.
+                  record: str, field: str, new: str, *, after_first: Optional[str] = None) -> None:
+    """Confirm that a record got one number at the required position and no other change.
 
     before and after are that record in the original save and in the edited one, each decoded
     afresh. The comparison of two saves reports a record with another set of fields as one
     difference and does not look inside it. So every field the record had is compared here.
     """
+    where = "in front" if after_first is None else f"second, after {after_first}"
+    keys = list(before or {})
+    keys.insert(0 if after_first is None else 1, field)
     problem = None
     if before is None or after is None:
         problem = "the record cannot be read"
-    elif list(after) != [field] + list(before):
+    elif after_first is not None and next(iter(before), None) != after_first:
+        problem = f"{after_first} is not the first field"
+    elif list(after) != keys:
         problem = f"its fields are {', '.join(after)}"
     elif not isinstance(after[field], Number) or after[field].literal != new:
         problem = f"{field} is {_show(after[field])}"
@@ -2357,7 +2366,7 @@ def _prove_put_in(before: Optional[Dict[str, JsonValue]], after: Optional[Dict[s
             problem = f"{changed[0]} changed as well"
     if problem is not None:
         raise EditError(f"safety check failed: {record} in the edited save is not the original one with "
-                        f"{field} {new} put in front: {problem}")
+                        f"{field} {new} put {where}: {problem}")
 
 
 def _prove_number_put_in(original: bytes, edited: bytes, name: str, new: str) -> None:
@@ -2571,6 +2580,76 @@ def set_skill_points(original: bytes, skill: str, points: int) -> SkillEdit:
         _prove_put_in(_skill_record(codec.decode_save(original), skill),
                       _skill_record(codec.decode_save(edited), skill), SKILLS[skill], _SKILL_POINTS, new)
     return SkillEdit(edited, skill, old, new, entries, unchanged)
+
+
+@dataclass(frozen=True)
+class TrustEdit:
+    data: bytes
+    old_trust: Optional[str]     # None when the game left the field out
+    new_trust: str
+    highest_trust: Optional[str]
+    entries: int
+    unchanged_entries: int
+
+
+def _trader_for_edit(save: DecodedSave) -> Dict[str, JsonValue]:
+    # The reader uses tld_settings, which imports the file checks from this module.
+    from tld_trader import TraderError, trader_record
+    try:
+        return trader_record(save)
+    except TraderError as error:
+        raise EditError(str(error)) from error
+
+
+_TRUST_LIMITS: str = f"the trust must be a whole number from {TRUST_MIN} to {TRUST_MAX}"
+
+
+def set_trust(original: bytes, trust: int) -> TrustEdit:
+    """Set current trust in memory. Prove the one change before returning the new save."""
+    if isinstance(trust, bool) or not isinstance(trust, int) or not TRUST_MIN <= trust <= TRUST_MAX:
+        raise EditError(f"{_TRUST_LIMITS}, not {trust}")
+    save = _decode_for_edit(original)
+    record = _trader_for_edit(save)
+    switch = "m_SystemEnabled"
+    enabled = record.get(switch, False)
+    if enabled is False:
+        raise EditError(f"the Trader is switched off ({switch} is false or left out), "
+                        "so a trust would do nothing")
+    if enabled is not True:
+        raise EditError(f"{switch} is neither true nor false")
+    field = "m_CurrentTrust"
+    record_path = f"{codec.ENTRY_TABLE} > global > m_TraderSerialized"
+    highest = _show(record["m_HighestTrust"]) if "m_HighestTrust" in record else None
+    new = str(trust)
+    old: Optional[str] = None
+    if field in record:
+        held = record[field]
+        if not isinstance(held, Number) or not held.literal.lstrip("-").isdigit():
+            raise EditError(f"{field} is not a whole number, so the trust is not changed")
+        old = held.literal
+        if Decimal(old) == trust:
+            raise EditError(f"the Trader has trust {trust} already. Nothing to change")
+        record[field] = Number(new)
+        expected = (f"{record_path} > {field}", old, new)
+    else:
+        if trust == 0:
+            raise EditError(f"the Trader has trust 0 already: the game leaves {field} out when it is 0. "
+                            "Nothing to change")
+        if next(iter(record)) != switch:
+            raise EditError(f"{switch} must be first to put {field} second without moving other fields")
+        before = "fields " + ", ".join(record)
+        fields = list(record.items())
+        fields.insert(1, (field, Number(new)))
+        record.clear()
+        record.update(fields)
+        expected = (record_path, before, "fields " + ", ".join(record))
+    edited = codec.encode_save(save)
+    entries, unchanged = _prove_single_change(original, edited, expected)
+    if old is None:
+        _prove_put_in(_trader_for_edit(codec.decode_save(original)),
+                      _trader_for_edit(codec.decode_save(edited)), "m_TraderSerialized", field, new,
+                      after_first=switch)
+    return TrustEdit(edited, old, new, highest, entries, unchanged)
 
 
 # ---------------------------------------------------------------------------
@@ -3230,6 +3309,51 @@ def _run_skill_edit(path: Path, out: Path, skill: str, points: int) -> int:
     return 0
 
 
+def _trust_argument(text: str) -> int:
+    if re.fullmatch(r"[+-]?[0-9]+", text):
+        try:
+            return int(text)
+        except ValueError:
+            pass
+    raise argparse.ArgumentTypeError(f"{_TRUST_LIMITS}, not {text}")
+
+
+def _run_trust_edit(path: Path, out: Path, trust: int) -> int:
+    data = _read_save(path)
+    if data is None:
+        return 2
+    try:
+        check_new_file_path(out)
+        edit = set_trust(data, trust)
+        write_new_file(out, edit.data)
+    except (EditError, codec.SaveFormatError) as error:
+        print(f"Refused: {error}", file=sys.stderr)
+        print("Nothing was written.", file=sys.stderr)
+        return 1
+    print(f"Save:     {path.name}, {len(data):,} bytes, passes the exact rebuild check")
+    print("Trader:   m_TraderSerialized in the entry global")
+    if edit.old_trust is None:
+        print(f"Change:   trust 0 -> {edit.new_trust} (the game had left m_CurrentTrust out of the save, "
+              f"which means 0. It is put in as {edit.new_trust})")
+    else:
+        print(f"Change:   trust {edit.old_trust} -> {edit.new_trust}")
+    print("Checked:  the edited save differs from the original in exactly this one value")
+    if edit.old_trust is None:
+        print("Checked:  the number that was put in is the second in its record, after m_SystemEnabled, "
+              "and nothing else in that record differs")
+    print(f"Checked:  {edit.unchanged_entries} of {edit.entries} entries are byte for byte unchanged "
+          "(all except global)")
+    highest = edit.highest_trust if edit.highest_trust is not None else "left out, which means 0"
+    print(f"Kept:     m_HighestTrust ({highest}) and what the save has opened. "
+          "The guide says what the game does with them")
+    if "set-trust" in NOT_TESTED_IN_GAME:
+        print("Untested: no save with an edited trust has been loaded in the game yet")
+    print(f"Written:  {out}, {len(edit.data):,} bytes")
+    print(f"SHA-256:  {hashlib.sha256(edit.data).hexdigest()}")
+    print(f"{path.name} itself was not changed.")
+    return 0
+
+
 def _run_feats(path: Path) -> int:
     data = _read_save(path)
     if data is None:
@@ -3757,7 +3881,7 @@ Examples:
   python tld_save_edit.py position sandbox1
   python tld_save_edit.py set-position sandbox1 --x 3.5 --z -1.25 --out sandbox1.edited
 
-Each edit has been tried in the game.
+The trust edit awaits its first in-game check. The other edits have been tried in the game.
 Exit codes: 0 done, 1 refused (the reason is printed), 2 the save was not found or an
 option was wrong.
         """,
@@ -3918,6 +4042,13 @@ option was wrong.
                            help=f"the new points, from 0 to {MAX_SKILL_POINTS}")
     set_skill.add_argument("--out", required=True, type=Path, metavar="NEW_FILE",
                            help="the file to create. It must not exist yet")
+    trust = commands.add_parser("set-trust", help="change the Trader's current trust")
+    trust.add_argument("save", type=Path, metavar="SAVE", help="the save file to read. It is not changed")
+    trust.add_argument("--trust", required=True, type=_trust_argument,
+                       metavar=f"NUMBER ({TRUST_MIN} to {TRUST_MAX})",
+                       help=f"the new trust, from {TRUST_MIN} to {TRUST_MAX}")
+    trust.add_argument("--out", required=True, type=Path, metavar="NEW_FILE",
+                       help="the file to create. It must not exist yet")
     cure = commands.add_parser("cure", help="end hypothermia, sprain pain, sprained ankles and wrists, and "
                                             "burns")
     cure.add_argument("save", type=Path, metavar="SAVE", help="the save file to read. It is not changed")
@@ -3959,6 +4090,8 @@ option was wrong.
         return _run_skills(args.save)
     if args.command == "set-skill":
         return _run_skill_edit(args.save, args.out, args.skill, args.points)
+    if args.command == "set-trust":
+        return _run_trust_edit(args.save, args.out, args.trust)
     if args.command == "set-player":
         chosen = {name: getattr(args, name) for name in PLAYER_VALUES if getattr(args, name) is not None}
         if not chosen:
