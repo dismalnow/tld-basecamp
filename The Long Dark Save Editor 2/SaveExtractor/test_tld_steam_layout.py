@@ -7,7 +7,8 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from typing import List, Sequence, Tuple
+from typing import Iterator, List, Sequence, Tuple
+from unittest import mock
 
 import tld_steam_layout as steam
 
@@ -486,11 +487,41 @@ class FindTests(unittest.TestCase):
         self.download("pier", "73_legacy.bin", b'"url" "workshop://305620"')
         self.assertEqual([row[0] for row in cells(steam.find_lines(self.root))[1:]], ["99", "100", "pier"])
 
-    def test_a_game_that_a_choice_file_names_by_a_word_is_found_in_any_case(self) -> None:
-        put_file(self.choices / "72" / "config" / "configset_controller_ps4.vdf",
-                 b'"controller_config" {"Cabin Game" {"template" "pad.vdf"}}')
-        self.assertIn(("72", "DualShock 4 (controller_ps4)", "template pad.vdf"),
-                      cells(steam.find_lines(self.root, "Cabin Game")))
+    def test_a_game_has_to_be_named_by_a_number(self) -> None:
+        for game in ("x", "", "..", "30 5620"):
+            with self.subTest(game=game), self.assertRaises(steam.LayoutError) as caught:
+                steam.find_lines(self.root, game)
+            self.assertEqual(str(caught.exception), "the game has to be named by its number in Steam, and "
+                             f"{game!r} is not a number. The Long Dark is 305620")
+
+    def test_a_file_that_is_no_layout_is_not_an_edited_layout(self) -> None:
+        folder = self.choices / "72" / "config" / "305620"
+        put_file(folder / "note.txt", b"")
+        own = put_file(folder / "controller_ps4.vdf", b'"controller_mappings" {}')
+        lines = steam.find_lines(self.root)
+        self.assertEqual([line for line in lines if line.startswith("Edited")],
+                         [f"Edited by the player for this game: {own}"])
+
+    def test_names_under_actions_that_hold_a_text_are_no_sets(self) -> None:
+        self.download("43", "73_legacy.bin", b'"actions" {"Gameplay" "" "Menu" "" "InteractiveDisplay" ""}')
+        self.assertIn(f"No layout under {self.downloads.relative_to(self.root)} names the game.",
+                      steam.find_lines(self.root))
+
+    def test_a_folder_that_cannot_be_listed_is_said_and_not_taken_for_empty(self) -> None:
+        self.downloads.mkdir(parents=True)
+        listing = Path.iterdir
+
+        def refuse(folder: Path) -> Iterator[Path]:
+            if folder == self.downloads:
+                raise PermissionError(13, "Permission denied")
+            return listing(folder)
+
+        with mock.patch.object(Path, "iterdir", refuse):
+            lines = steam.find_lines(self.root)
+        self.assertNotIn(f"No layout under {self.downloads.relative_to(self.root)} names the game.", lines)
+        self.assertEqual(lines[-3:-1], [
+            f"Could not be read: {self.downloads}: Permission denied",
+            "What could not be read is missing above, so a layout can be missing from these lists."])
 
     def test_find_command_refuses_a_nonfolder_on_stderr(self) -> None:
         path = put_file(self.root / "note", b"")
